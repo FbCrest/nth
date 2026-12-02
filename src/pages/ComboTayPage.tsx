@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Play, X, Loader2, Swords } from 'lucide-react';
+import { Play, X, Loader2, Swords, ExternalLink } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 export interface ComboVideo {
@@ -9,12 +9,20 @@ export interface ComboVideo {
   description?: string;
 }
 
+export interface DouyinChannel {
+  name: string;       // tên tiếng Trung gốc
+  nameVi: string;     // tên tiếng Việt
+  url: string;
+  note?: string;
+}
+
 export interface PhaiConfig {
-  id: string;        // route id, e.g. 'combo-huyet-ha'
+  id: string;
   label: string;
   icon: string;
   color: string;
   videos: ComboVideo[];
+  channels?: DouyinChannel[];
 }
 
 // ── Danh sách toàn bộ phái + video ──────────────────────────────────────────
@@ -78,13 +86,22 @@ export const allPhai: PhaiConfig[] = [
     videos: [
       { id: '9RGJzru1HMc', title: 'Hướng Dẫn Combo Tay Thương Lan' },
     ],
+    channels: [
+      { name: '小云（逆水寒新世界）', nameVi: 'Tiểu Vân (Nghịch Thủy Hàn Tân Thế Giới)', url: 'https://v.douyin.com/xP51o-Xu6Qc/' },
+    ],
   },
   {
     id: 'combo-toai-mong',
     label: 'Toái Mộng',
     icon: '/images/icon-phai/toai-mong.png',
     color: '#94cbd2',
-    videos: [],
+    videos: [
+      { id: 'qIGloJRpXtc', title: 'Hướng Dẫn Combo Tay Toái Mộng - Tập 1' },
+      { id: 'URFssqrbuYM', title: 'Hướng Dẫn Combo Tay Toái Mộng - Tập 2' },
+    ],
+    channels: [
+      { name: '沐羽黎（逆水寒·新世界）', nameVi: 'Mộc Vũ Lê (Nghịch Thủy Hàn Tân Thế Giới)', url: 'https://v.douyin.com/sYHXhRQOcTk/' },
+    ],
   },
   {
     id: 'combo-to-van',
@@ -191,23 +208,65 @@ export default function ComboTayPage({ phaiId }: { phaiId: string }) {
 
       {/* ── Header phái hiện tại ── */}
       <div className="flex items-center gap-3 mb-6 pb-5 border-b" style={{ borderColor: 'var(--border)' }}>
-        <div
-          className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
-          style={{ backgroundColor: `${color}20`, border: `1px solid ${color}40` }}
-        >
-          <img src={phai.icon} alt={phai.label} style={{ width: 28, height: 28, objectFit: 'contain' }} />
-        </div>
-        <div>
-          <h1 className="text-xl font-black" style={{ color }}>{phai.label}</h1>
-          <p className="text-xs" style={{ color: 'var(--text-3)' }}>Hướng dẫn combo tay</p>
-        </div>
-        <div
-          className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold"
-          style={{ backgroundColor: `${color}15`, color, border: `1px solid ${color}30` }}
-        >
-          <Swords size={13} />
-          {phai.videos.length} video
-        </div>
+        {phai.channels && phai.channels.length > 0 ? (
+          <div className="flex flex-col gap-3 w-full">
+            <p className="text-[10px] font-black uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>
+              Kênh Douyin tham khảo
+            </p>
+            <div className="flex flex-wrap gap-2">
+            {phai.channels.map((ch, i) => (
+              <a
+                key={i}
+                href={ch.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2 px-3 py-2 rounded-xl border text-sm font-semibold cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--bg-card)',
+                  borderColor: 'var(--border)',
+                  color: 'var(--text-2)',
+                  textDecoration: 'none',
+                  transition: 'transform 0.15s, box-shadow 0.15s, border-color 0.15s, background-color 0.15s, color 0.15s',
+                }}
+                onMouseEnter={e => {
+                  const el = e.currentTarget;
+                  el.style.borderColor = `${color}44`;
+                  el.style.color = color;
+                  el.style.transform = 'scale(1.04)';
+                }}
+                onMouseLeave={e => {
+                  const el = e.currentTarget;
+                  el.style.borderColor = 'var(--border)';
+                  el.style.color = 'var(--text-2)';
+                  el.style.transform = 'scale(1)';
+                }}
+              >
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" style={{ flexShrink: 0, opacity: 0.85 }}>
+                  <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.19 8.19 0 0 0 4.79 1.53V6.75a4.85 4.85 0 0 1-1.02-.06z"/>
+                </svg>
+                <div className="flex flex-col leading-tight">
+                  <span className="text-xs font-black">{ch.nameVi}</span>
+                  <span className="text-[11px] opacity-60">{ch.name}</span>
+                </div>
+                <ExternalLink size={12} style={{ opacity: 0.5, flexShrink: 0 }} />
+              </a>
+            ))}
+          </div>
+          </div>
+        ) : (
+          <div className="flex items-center gap-3">
+            <div
+              className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
+              style={{ backgroundColor: `${color}20`, border: `1px solid ${color}40` }}
+            >
+              <img src={phai.icon} alt={phai.label} style={{ width: 28, height: 28, objectFit: 'contain' }} />
+            </div>
+            <div>
+              <h1 className="text-xl font-black" style={{ color }}>{phai.label}</h1>
+              <p className="text-xs" style={{ color: 'var(--text-3)' }}>Hướng dẫn combo tay</p>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* ── Video grid ── */}
