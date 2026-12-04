@@ -32,7 +32,12 @@ export const allPhai: PhaiConfig[] = [
     label: 'Cửu Linh',
     icon: '/images/icon-phai/cuu-linh.png',
     color: '#8663aa',
-    videos: [],
+    videos: [
+      { id: '5GGp--fSxMo', title: 'Cửu Linh Hoàn Linh Quyết' },
+    ],
+    channels: [
+      { name: 'Junetc', nameVi: 'Junetc', url: 'https://v.douyin.com/EIFoGJlv8Ms/' },
+    ],
   },
   {
     id: 'combo-hong-am',
