@@ -55,7 +55,12 @@ export const allPhai: PhaiConfig[] = [
     label: 'Huyền Cơ',
     icon: '/images/icon-phai/huyen-co.png',
     color: '#ece69d',
-    videos: [],
+    videos: [
+      { id: 'Comdh09s4HA', title: 'Hướng Dẫn Combo Tay Huyền Cơ' },
+    ],
+    channels: [
+      { name: '哈基晚(暗区突围pc)', nameVi: 'Cáp Cơ Vãn (Arena Breakout Infinite)', url: 'https://v.douyin.com/Umhg3RM5JIQ/' },
+    ],
   },
   {
     id: 'combo-long-ngam',
