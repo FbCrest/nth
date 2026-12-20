@@ -1,0 +1,366 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: 'NghichThuyHan';
+  src: url('/fonts/Nghich Thuy Han VNG.ttf') format('truetype');
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'HYDiShengYingXiongTiW';
+  src: url('/fonts/HYDiShengYingXiongTiW.ttf') format('truetype');
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'FzBoldGame';
+  src: url('/fonts/Fz Bold Game.ttf') format('truetype');
+  font-weight: 400 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: "NghichThuyHan", sans-serif;
+  --font-chinese: "NghichThuyHan", sans-serif;
+  --font-skill: "FzBoldGame", sans-serif;
+}
+
+/* Explicit class-based dark mode strategy for Tailwind 4 */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ── Color tokens ── */
+:root {
+  --bg-page:     #f2f4f7;
+  --bg-card:     #fafbfc;   /* lighter card for better contrast */
+  --bg-sunken:   #eceef2;   /* inputs, table header */
+  --bg-hover:    #e8eaef;   /* row hover, menu hover */
+  --border:      #d8dbe2;
+  --border-strong: #c4c7d0;
+  --text-1:      #1e2028;   /* headings */
+  --text-2:      #4a4f5e;   /* body */
+  --text-3:      #7c8291;   /* muted / labels */
+}
+
+.dark {
+  --bg-page:     #2c2d32;
+  --bg-card:     #35363c;
+  --bg-sunken:   #2a2b30;
+  --bg-hover:    #3d3e45;
+  --border:      #46474f;
+  --border-strong: #56575f;
+  --text-1:      #e8eaf0;
+  --text-2:      #b0b4c2;
+  --text-3:      #6e7180;
+}
+
+@layer base {
+  html {
+    @apply transition-colors duration-300 overflow-x-hidden;
+  }
+  body {
+    background-color: #333333;
+    color: var(--text-1);
+    @apply transition-colors duration-300 min-h-screen overflow-x-hidden;
+  }
+}
+
+@layer utilities {
+  /* Scrollbar */
+  .custom-scrollbar::-webkit-scrollbar { width: 4px; height: 4px; }
+  .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+  .custom-scrollbar::-webkit-scrollbar-thumb { background-color: var(--border-strong); border-radius: 9999px; }
+
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background-color: var(--bg-sunken); }
+  ::-webkit-scrollbar-thumb { background-color: var(--border-strong); border-radius: 9999px; }
+  ::-webkit-scrollbar-thumb:hover { background-color: #f59e0b; }
+}
+
+/* ── Navbar hover effects ── */
+.nav-link {
+  position: relative;
+  color: white;
+  text-decoration: none;
+  transition: color 0.25s ease, text-shadow 0.25s ease;
+  border-radius: 6px;
+}
+
+.nav-link:hover,
+.nav-link:focus-visible {
+  color: #00FFAA;
+  text-shadow: 0 0 12px rgba(0, 255, 170, 0.5);
+}
+
+/* Top-level nav buttons — hover underline mượt */
+.nav-btn {
+  position: relative;
+  color: white;
+  background: none;
+  border: none;
+  text-decoration: none;
+  transition: color 0.25s ease, text-shadow 0.25s ease;
+}
+
+.nav-btn::after {
+  content: '';
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  transform: translateX(-50%) scaleX(0);
+  width: 60%;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #00FFAA, transparent);
+  border-radius: 999px;
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s;
+  opacity: 0;
+}
+
+.nav-btn:hover::after {
+  transform: translateX(-50%) scaleX(1);
+  opacity: 1;
+}
+
+.nav-btn:hover,
+.nav-btn:focus-visible {
+  color: #00FFAA;
+  text-shadow: 0 0 12px rgba(0, 255, 170, 0.5);
+}
+
+/* ── Shimmer sweep text ── */
+@keyframes shimmer-sweep {
+  0%   { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+.shimmer-text {
+  background: linear-gradient(
+    90deg,
+    #f87171 0%,
+    #f87171 40%,
+    #ffffff 50%,
+    #f87171 60%,
+    #f87171 100%
+  );
+  background-size: 200% auto;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shimmer-sweep 5s linear infinite;
+}
+
+/* ── Fix flickering menu khi modal video đang mở ──
+   Khi iframe YouTube steal mouse events trên màn hình lớn,
+   navbar bị trigger mouseleave/mouseenter liên tục gây flickering.
+   Disable pointer-events trên navbar khi modal đang mở. */
+body.video-modal-open nav {
+  pointer-events: none;
+}
+
+/* ── Announcement Panel — scrollbar ── */
+.nth-ann-body::-webkit-scrollbar { width: 3px; }
+.nth-ann-body::-webkit-scrollbar-thumb { background: rgba(192,57,43,0.35); border-radius: 0; }
+.nth-ann-body::-webkit-scrollbar-track { background: transparent; }
+
+/* ── Announcement Panel — markdown content ── */
+.nth-ann-md h1,
+.nth-ann-md h2,
+.nth-ann-md h3 {
+  font-weight: 700;
+  color: #d4a055;
+  letter-spacing: 0.02em;
+  margin: 10px 0 4px;
+  line-height: 1.35;
+  padding-left: 8px;
+  border-left: 2px solid #c0392b;
+}
+.nth-ann-md h1:first-child,
+.nth-ann-md h2:first-child,
+.nth-ann-md h3:first-child { margin-top: 0; }
+.nth-ann-md h1 { font-size: 13px; }
+.nth-ann-md h2 { font-size: 12px; }
+.nth-ann-md h3 { font-size: 11.5px; }
+.nth-ann-md p, .nth-ann-md li { margin-bottom: 3px; }
+.nth-ann-md strong { color: #d4a055; font-weight: 700; }
+
+/* ── Music player animations & scrollbar ── */
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+@keyframes vinyl-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+@keyframes player-aura-pulse {
+  0%, 100% { opacity: 0.45; transform: scale(1); }
+  50%      { opacity: 0.85; transform: scale(1.06); }
+}
+
+@keyframes marquee {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+@keyframes marquee-px {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(calc(var(--mw) * -1)); }
+}
+
+@keyframes pulse-bar {
+  from { transform: scaleY(0.4); }
+  to   { transform: scaleY(1); }
+}
+
+.nth-player-scroll::-webkit-scrollbar { width: 4px; }
+.nth-player-scroll::-webkit-scrollbar-track { background: transparent; }
+.nth-player-scroll::-webkit-scrollbar-thumb {
+  background: rgba(230, 184, 106, 0.28);
+  border-radius: 999px;
+}
+.nth-player-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 255, 170, 0.48);
+}
+
+/* ── Lightweight CSS fairy light twinkle (zero JS/React overhead) ── */
+@keyframes nth-bulb-twinkle {
+  0%, 100% { opacity: 0.42; transform: scale(0.90); }
+  50%      { opacity: 1;    transform: scale(1.16); }
+}
+
+/* ── Footer poetic quote & signature effects ── */
+@keyframes nth-quote-shimmer {
+  0%   { background-position: -160% center; }
+  100% { background-position: 160% center; }
+}
+
+.nth-footer-quote {
+  background: linear-gradient(
+    90deg,
+    rgba(241, 245, 249, 0.86) 0%,
+    rgba(241, 245, 249, 0.86) 42%,
+    #fde68a 50%,
+    rgba(241, 245, 249, 0.86) 58%,
+    rgba(241, 245, 249, 0.86) 100%
+  );
+  background-size: 240% auto;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: nth-quote-shimmer 7s ease-in-out infinite;
+}
+
+@keyframes nth-sig-flow {
+  0%   { background-position: 0% center; }
+  100% { background-position: 200% center; }
+}
+
+@keyframes nth-sig-sparkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.65) rotate(0deg); }
+  50%      { opacity: 1;    transform: scale(1.15) rotate(22deg); }
+}
+
+.nth-meo-sig {
+  position: relative;
+  display: inline-block;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-decoration: none;
+  background: linear-gradient(
+    90deg,
+    #00FFAA 0%,
+    #fde68a 26%,
+    #fb7185 52%,
+    #f0c274 76%,
+    #00FFAA 100%
+  );
+  background-size: 200% auto;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 8px rgba(0, 255, 170, 0.32));
+  animation: nth-sig-flow 4.2s linear infinite;
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), filter 220ms ease;
+}
+
+.nth-meo-sig::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1.5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #00FFAA, #fde68a, #fb7185, transparent);
+  transform: scaleX(0.35);
+  opacity: 0.55;
+  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), opacity 220ms ease;
+}
+
+.nth-meo-sig:hover {
+  transform: translateY(-1px) scale(1.06);
+  filter: drop-shadow(0 0 12px rgba(253, 230, 138, 0.72)) drop-shadow(0 0 6px rgba(0, 255, 170, 0.55));
+}
+
+.nth-meo-sig:hover::after {
+  transform: scaleX(1);
+  opacity: 1;
+}
+
+@keyframes nth-heart-glow {
+  0%, 100% { transform: scale(1);    filter: drop-shadow(0 0 3px rgba(244, 63, 94, 0.35)); }
+  14%      { transform: scale(1.32); filter: drop-shadow(0 0 10px rgba(244, 63, 94, 0.85)); }
+  28%      { transform: scale(1.02); filter: drop-shadow(0 0 4px rgba(244, 63, 94, 0.40)); }
+  42%      { transform: scale(1.20); filter: drop-shadow(0 0 8px rgba(244, 63, 94, 0.70)); }
+  60%      { transform: scale(1);    filter: drop-shadow(0 0 3px rgba(244, 63, 94, 0.35)); }
+}
+
+.nth-footer-heart {
+  display: inline-block;
+  animation: nth-heart-glow 1.9s ease-in-out infinite;
+}
+
+/* ── Heartbeat animation cho icon trong thông báo ── */
+@keyframes heartbeat {
+  0%, 100% { transform: scale(1); }
+  15%       { transform: scale(1.35); }
+  30%       { transform: scale(1); }
+  45%       { transform: scale(1.2); }
+  60%       { transform: scale(1); }
+}
+.nth-heartbeat {
+  display: inline-block;
+  animation: heartbeat 2s ease-in-out infinite;
+  transform-origin: center;
+}
+
+/* ── Trang Bị Card ── */
+@keyframes trangbi-rotate {
+  0%   { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.item-card-trangbi:hover {
+  transform: translateY(-6px) scale(1.02) !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25) !important;
+  border-color: #c084fc !important;
+}
+
+.item-card-trangbi:hover .item-card-overlay {
+  opacity: 0.3 !important;
+}
+
+.item-card-trangbi:hover .item-card-img-wrap {
+  transform: scale(1.05);
+}
+
+.item-stat-row:hover {
+  color: #4a90e2 !important;
+  transform: translateX(4px);
+}
