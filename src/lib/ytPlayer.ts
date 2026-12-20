@@ -57,6 +57,8 @@ let _player: YT.Player | null = null;
 let _ready = false;
 let _progressTimer: ReturnType<typeof setInterval> | null = null;
 let _bufferingTimer: ReturnType<typeof setTimeout> | null = null;
+let _unlockBound = false;
+let _userPaused = false;
 let _listeners: Listener[] = [];
 let _navigating = false; // đang chuyển bài — bỏ qua PAUSED/UNSTARTED
 let _consecutiveErrors = 0;
@@ -169,7 +171,30 @@ function startBufferingWatchdog() {
       _state.buffering = false;
       emit();
     }
-  }, 6000);
+  }, 4500);
+}
+
+// If browser blocks unmuted autoplay on initial load, start playback on the
+// very first click/tap/keypress anywhere on the page.
+function bindAutoplayUnlock() {
+  if (_unlockBound) return;
+  _unlockBound = true;
+
+  const unlock = () => {
+    window.removeEventListener('pointerdown', unlock, true);
+    window.removeEventListener('keydown', unlock, true);
+    _unlockBound = false;
+
+    if (!_player || !_ready || _state.playing || _userPaused) return;
+    try {
+      _navigating = true;
+      _player.playVideo();
+      startBufferingWatchdog();
+    } catch { /* ignore */ }
+  };
+
+  window.addEventListener('pointerdown', unlock, { capture: true, once: true });
+  window.addEventListener('keydown', unlock, { capture: true, once: true });
 }
 
 // ── Load YouTube API script ──
@@ -199,7 +224,7 @@ export function initPlayer(elementId: string) {
       width: 200,
       height: 200,
       playerVars: {
-        autoplay: 0,
+        autoplay: 1,
         playsinline: 1,
         rel: 0,
         enablejsapi: 1,
@@ -211,12 +236,7 @@ export function initPlayer(elementId: string) {
           _ready = true;
           _player = e.target;
 
-          // Use cuePlaylist instead of loadPlaylist + stopVideo() to avoid
-          // YouTube getting stuck in BUFFERING state on HTTPS / Vercel.
-          const activeCfg = getPlaylistConfig(_state.activePlaylist);
-          e.target.cuePlaylist({ listType: 'playlist', list: activeCfg.id });
-
-          // restore volume
+          // Restore volume before starting playlist
           const vol = Number(localStorage.getItem('nth-volume') ?? 35);
           const muted = localStorage.getItem('nth-muted') === 'true';
           e.target.setVolume(vol);
@@ -224,8 +244,16 @@ export function initPlayer(elementId: string) {
 
           _state.volume = vol;
           _state.muted  = muted;
-          _state.buffering = false;
           _state.ready  = true;
+
+          // Try autoplay right away via loadPlaylist (no stopVideo race).
+          // If the browser blocks unmuted autoplay, watchdog clears the spinner
+          // and bindAutoplayUnlock starts playback on first interaction.
+          const activeCfg = getPlaylistConfig(_state.activePlaylist);
+          _navigating = true;
+          e.target.loadPlaylist({ listType: 'playlist', list: activeCfg.id });
+          startBufferingWatchdog();
+          bindAutoplayUnlock();
           emit();
 
           setTimeout(updateMeta, 500);
@@ -381,10 +409,14 @@ export function togglePlay() {
   const S = (window as any).YT.PlayerState;
   const state = _player.getPlayerState();
   if (state === S.PLAYING) {
+    _userPaused = true;
     _navigating = false; // user chủ động pause
     _player.pauseVideo();
   } else {
+    _userPaused = false;
+    _navigating = true;
     _player.playVideo();
+    startBufferingWatchdog();
   }
 }
 
