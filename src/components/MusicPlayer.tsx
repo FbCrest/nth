@@ -567,7 +567,7 @@ export default function MusicPlayer() {
           height: 200,
           pointerEvents: 'none',
           opacity: 0.001,
-          zIndex: -1,
+          zIndex: 0,
         }}
       />
 
@@ -1309,6 +1309,7 @@ export default function MusicPlayer() {
                 {/* Primary Play / Pause Button */}
                 <motion.button
                   type="button"
+                  data-player-control="true"
                   onClick={togglePlay}
                   disabled={!st.ready}
                   whileHover={st.ready ? { scale: 1.07 } : undefined}

@@ -180,7 +180,10 @@ function bindAutoplayUnlock() {
   if (_unlockBound) return;
   _unlockBound = true;
 
-  const unlock = () => {
+  const unlock = (e: Event) => {
+    const target = e.target as HTMLElement | null;
+    if (target && target.closest('[data-player-control="true"]')) return;
+
     window.removeEventListener('pointerdown', unlock, true);
     window.removeEventListener('keydown', unlock, true);
     _unlockBound = false;
@@ -193,8 +196,8 @@ function bindAutoplayUnlock() {
     } catch { /* ignore */ }
   };
 
-  window.addEventListener('pointerdown', unlock, { capture: true, once: true });
-  window.addEventListener('keydown', unlock, { capture: true, once: true });
+  window.addEventListener('pointerdown', unlock, { capture: true });
+  window.addEventListener('keydown', unlock, { capture: true });
 }
 
 // ── Load YouTube API script ──
