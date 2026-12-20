@@ -556,17 +556,18 @@ export default function MusicPlayer() {
 
   return (
     <>
-      {/* Hidden YouTube iframe — ALWAYS mounted so collapsing never destroys playback */}
+      {/* Hidden YouTube iframe — ALWAYS mounted; kept inside viewport with tiny opacity so browsers don't throttle it */}
       <div
         id={PLAYER_ELEMENT_ID}
         style={{
           position: 'fixed',
-          top: -9999,
-          left: -9999,
-          width: 320,
-          height: 180,
+          right: 0,
+          bottom: 0,
+          width: 200,
+          height: 200,
           pointerEvents: 'none',
-          opacity: 0,
+          opacity: 0.001,
+          zIndex: -1,
         }}
       />
 

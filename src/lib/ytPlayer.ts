@@ -56,6 +56,7 @@ type Listener = (state: PlayerState) => void;
 let _player: YT.Player | null = null;
 let _ready = false;
 let _progressTimer: ReturnType<typeof setInterval> | null = null;
+let _bufferingTimer: ReturnType<typeof setTimeout> | null = null;
 let _listeners: Listener[] = [];
 let _navigating = false; // đang chuyển bài — bỏ qua PAUSED/UNSTARTED
 let _consecutiveErrors = 0;
@@ -157,6 +158,20 @@ function stopProgress() {
   if (_progressTimer) { clearInterval(_progressTimer); _progressTimer = null; }
 }
 
+function clearBufferingTimer() {
+  if (_bufferingTimer) { clearTimeout(_bufferingTimer); _bufferingTimer = null; }
+}
+
+function startBufferingWatchdog() {
+  clearBufferingTimer();
+  _bufferingTimer = setTimeout(() => {
+    if (_state.buffering && !_state.playing) {
+      _state.buffering = false;
+      emit();
+    }
+  }, 6000);
+}
+
 // ── Load YouTube API script ──
 function loadScript(): Promise<void> {
   return new Promise(resolve => {
@@ -181,18 +196,25 @@ export function initPlayer(elementId: string) {
     if (!el) return;
 
     _player = new (window as any).YT.Player(elementId, {
+      width: 200,
+      height: 200,
       playerVars: {
+        autoplay: 0,
+        playsinline: 1,
+        rel: 0,
+        enablejsapi: 1,
         origin: window.location.origin,
+        widget_referrer: window.location.origin,
       },
       events: {
         onReady: (e: any) => {
           _ready = true;
           _player = e.target;
 
-          // load randomly selected playlist sau khi ready, không autoplay
+          // Use cuePlaylist instead of loadPlaylist + stopVideo() to avoid
+          // YouTube getting stuck in BUFFERING state on HTTPS / Vercel.
           const activeCfg = getPlaylistConfig(_state.activePlaylist);
-          e.target.loadPlaylist({ listType: 'playlist', list: activeCfg.id });
-          e.target.stopVideo();
+          e.target.cuePlaylist({ listType: 'playlist', list: activeCfg.id });
 
           // restore volume
           const vol = Number(localStorage.getItem('nth-volume') ?? 35);
@@ -202,17 +224,20 @@ export function initPlayer(elementId: string) {
 
           _state.volume = vol;
           _state.muted  = muted;
+          _state.buffering = false;
           _state.ready  = true;
           emit();
 
-          setTimeout(updateMeta, 800);
-          setTimeout(updateMeta, 2000);
+          setTimeout(updateMeta, 500);
+          setTimeout(updateMeta, 1200);
+          setTimeout(updateMeta, 2500);
         },
 
         onStateChange: (e: any) => {
           const S = (window as any).YT.PlayerState;
 
           if (e.data === S.PLAYING) {
+            clearBufferingTimer();
             _navigating = false;
             _consecutiveErrors = 0;
             _state.playing = true;
@@ -223,9 +248,11 @@ export function initPlayer(elementId: string) {
 
           } else if (e.data === S.BUFFERING) {
             _state.buffering = true;
+            startBufferingWatchdog();
             emit();
 
           } else if (e.data === S.PAUSED) {
+            clearBufferingTimer();
             _state.buffering = false;
             if (_navigating) {
               // bài mới vừa load xong ở trạng thái PAUSED — tự play
@@ -237,6 +264,7 @@ export function initPlayer(elementId: string) {
             }
 
           } else if (e.data === S.ENDED) {
+            clearBufferingTimer();
             _state.buffering = false;
             stopProgress();
 
@@ -279,15 +307,18 @@ export function initPlayer(elementId: string) {
             emit();
 
           } else if (e.data === 5 /* CUED */) {
+            clearBufferingTimer();
             _state.buffering = false;
             if (_navigating) {
               e.target.playVideo();
             }
             updateMeta();
+            emit();
           }
         },
 
         onError: (e: any) => {
+          clearBufferingTimer();
           stopProgress();
           updatePlaylistInfo();
           const code = Number(e?.data ?? 0);
@@ -402,9 +433,11 @@ export function switchPlaylist(key: PlaylistKey) {
   if (_player && _ready) {
     try {
       _navigating = wasPlaying;
-      (_player as any).loadPlaylist({ listType: 'playlist', list: target.id });
-      if (!wasPlaying) {
-        _player.stopVideo();
+      if (wasPlaying) {
+        (_player as any).loadPlaylist({ listType: 'playlist', list: target.id });
+        startBufferingWatchdog();
+      } else {
+        (_player as any).cuePlaylist({ listType: 'playlist', list: target.id });
       }
       setTimeout(updateMeta, 600);
       setTimeout(updateMeta, 1600);
