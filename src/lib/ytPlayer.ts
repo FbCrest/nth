@@ -59,6 +59,7 @@ let _progressTimer: ReturnType<typeof setInterval> | null = null;
 let _bufferingTimer: ReturnType<typeof setTimeout> | null = null;
 let _unlockBound = false;
 let _userPaused = false;
+let _initialMuteUnlock = false; // muted để vượt autoplay policy, chưa unmute lần đầu
 let _listeners: Listener[] = [];
 let _navigating = false; // đang chuyển bài — bỏ qua PAUSED/UNSTARTED
 let _consecutiveErrors = 0;
@@ -187,6 +188,11 @@ function bindAutoplayUnlock() {
 
     if (!_player || !_ready || _state.playing || _userPaused) return;
     try {
+      // Kiểm tra player state thực tế — UNSTARTED(-1), CUED(5) đều cần playVideo
+      const S = (window as any).YT?.PlayerState;
+      const ps = _player.getPlayerState();
+      const isStuck = !S || ps === S.UNSTARTED || ps === S.CUED || ps === -1 || ps === 5;
+      if (!isStuck) return;
       _navigating = true;
       _player.playVideo();
       startBufferingWatchdog();
@@ -236,14 +242,18 @@ export function initPlayer(elementId: string) {
           _ready = true;
           _player = e.target;
 
-          // Restore volume before starting playlist
+          // Restore volume/muted preference
           const vol = Number(localStorage.getItem('nth-volume') ?? 35);
-          const muted = localStorage.getItem('nth-muted') === 'true';
+          const userMuted = localStorage.getItem('nth-muted') === 'true';
           e.target.setVolume(vol);
-          if (muted) e.target.mute();
+
+          // Mute trước để vượt qua Autoplay Policy của Chrome trên domain thật.
+          // Sẽ unmute ngay khi PLAYING fire lần đầu (nếu user không mute thủ công).
+          e.target.mute();
+          _initialMuteUnlock = !userMuted; // cờ để unmute tự động sau khi play được
 
           _state.volume = vol;
-          _state.muted  = muted;
+          _state.muted  = true; // tạm thời muted
           _state.ready  = true;
 
           // Try autoplay right away via loadPlaylist (no stopVideo race).
@@ -270,6 +280,17 @@ export function initPlayer(elementId: string) {
             _consecutiveErrors = 0;
             _state.playing = true;
             _state.buffering = false;
+
+            // Unmute ngay lần đầu tiên play được (đã mute để vượt autoplay policy)
+            if (_initialMuteUnlock) {
+              _initialMuteUnlock = false;
+              try {
+                (_player as any).unMute();
+                _player!.setVolume(_state.volume);
+              } catch { /* ignore */ }
+              _state.muted = false;
+            }
+
             updateMeta();
             startProgress();
             emit();
@@ -328,8 +349,11 @@ export function initPlayer(elementId: string) {
 
           } else if (e.data === S.UNSTARTED) {
             if (_navigating) {
-              // bài mới chưa start — tự play
-              setTimeout(() => { try { e.target.playVideo(); } catch { /* ignore */ } }, 100);
+              // Thử play — nếu browser chặn autoplay thì bindAutoplayUnlock sẽ unlock khi user click
+              setTimeout(() => {
+                try { e.target.playVideo(); } catch { /* ignore */ }
+              }, 100);
+              bindAutoplayUnlock(); // đảm bảo listener được gắn lại nếu bị clear trước đó
             }
             updateMeta();
             emit();
@@ -339,6 +363,7 @@ export function initPlayer(elementId: string) {
             _state.buffering = false;
             if (_navigating) {
               e.target.playVideo();
+              bindAutoplayUnlock(); // fallback nếu playVideo bị chặn
             }
             updateMeta();
             emit();
