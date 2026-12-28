@@ -207,14 +207,24 @@ function StatSelect({ value, onChange }: { value: StatKey; onChange: (key: StatK
 
 // ── Reusable Number Input ────────────────────────────────────────────────────
 function NumField({
-  label, value, onChange, step = 1, suffix, accent,
+  label, value, onChange, step = 1, suffix, accent, bonusText,
 }: {
   label: string; value: number; onChange: (n: number) => void;
-  step?: number; suffix?: string; accent?: string;
+  step?: number; suffix?: string; accent?: string; bonusText?: string;
 }) {
   return (
     <label className="flex flex-col gap-1 text-[11px] font-semibold" style={{ color: 'var(--text-2)' }}>
-      <span>{label}</span>
+      <span className="flex items-center justify-between gap-1">
+        <span className="truncate">{label}</span>
+        {bonusText && (
+          <span
+            className="shrink-0 text-[9.5px] font-extrabold px-1.5 py-0.5 rounded-md leading-none"
+            style={{ backgroundColor: 'rgba(22,163,74,0.12)', color: '#15803d' }}
+          >
+            {bonusText}
+          </span>
+        )}
+      </span>
       <div className="relative flex items-center">
         <input
           type="number"
@@ -224,7 +234,7 @@ function NumField({
           className="w-full px-3 py-1.5 rounded-xl text-sm font-bold border outline-none transition-colors"
           style={{
             backgroundColor: 'var(--bg-sunken)',
-            borderColor: 'var(--border)',
+            borderColor: bonusText ? 'rgba(22,163,74,0.45)' : 'var(--border)',
             color: accent || 'var(--text-1)',
             paddingRight: suffix ? 28 : 12,
             fontVariantNumeric: 'tabular-nums',
@@ -458,6 +468,151 @@ function BasicConverterTab() {
   );
 }
 
+// ── 11 Môn Phái & Buff mặc định trích từ nshm/js/main-WTF6WA6Z.js ────────────
+interface SchoolBuff {
+  id: string;
+  label: string;
+  icon?: string;
+  color: string;
+  summary: string;
+  attackPct?: number;       // % Tấn Công cộng thêm
+  critPct?: number;         // % Hội Tâm cộng thêm
+  ignoreDefObjPct?: number; // % Bỏ qua phòng ngự mục tiêu
+  bonusDmgPct?: number;     // % Tăng sát thương (thường / kỹ năng)
+  attackSpeedPct?: number;  // % Tốc đánh
+}
+
+const SCHOOL_PRESETS: SchoolBuff[] = [
+  { id: 'none',        label: 'Không chọn (Tự nhập)', color: '#64748b', summary: 'Không tự cộng buff môn phái.' },
+  { id: 'cuu-linh',    label: 'Cửu Linh',    icon: '/images/icon-phai/cuu-linh.png',    color: '#7c3aed', summary: '+8% Tăng Sát Thương chung (từ kỹ năng đặc biệt Đồng Chiến - Vô Mộng / 同战 - 无梦)', bonusDmgPct: 8 },
+  { id: 'hong-am',     label: 'Hồng Âm',     icon: '/images/icon-phai/hong-am.png',     color: '#ca8a04', summary: '+6% Tăng Sát Thương chung (từ kỹ năng đặc biệt Nghê Thường Thanh Vận / 霓裳清韵)', bonusDmgPct: 6 },
+  { id: 'huyet-ha',    label: 'Huyết Hà',    icon: '/images/icon-phai/huyet-ha.png',    color: '#dc2626', summary: '+6% Tấn Công, +5% Tốc Đánh (từ kỹ năng đặc biệt Liệt Diễm Thương / 烈焰枪)',     attackPct: 6, attackSpeedPct: 5 },
+  { id: 'huyen-co',    label: 'Huyền Cơ',    icon: '/images/icon-phai/huyen-co.png',    color: '#a16207', summary: '+6% Hội Tâm, +4% Tăng Cường Kỹ Năng (từ kỹ năng đặc biệt Xuyên Vân Diệt / 穿云灭)', critPct: 6, bonusDmgPct: 4 },
+  { id: 'long-ngam',   label: 'Long Ngâm',   icon: '/images/icon-phai/long-ngam.png',   color: '#0d9488', summary: '+5% Bỏ qua phòng ngự, +2% Tăng Sát Thương chung (từ kỹ năng đặc biệt Long Tuyền Minh / 龙泉鸣)', ignoreDefObjPct: 5, bonusDmgPct: 2 },
+  { id: 'than-tuong',  label: 'Thần Tương',  icon: '/images/icon-phai/than-tuong.png',  color: '#2563eb', summary: '+7% Tấn Công (từ kỹ năng đặc biệt Đan Diễm Ngưng Băng / 丹焰凝冰)',                attackPct: 7 },
+  { id: 'thiet-y',     label: 'Thiết Y',     icon: '/images/icon-phai/thiet-y.png',     color: '#d97706', summary: '+10% Tăng Sát Thương chung (từ Thiết Giáp - nhánh Phá / 铁甲 - 破)',               bonusDmgPct: 10 },
+  { id: 'thuong-lan',  label: 'Thương Lan',  icon: '/images/icon-phai/thuong-lang.png', color: '#6366f1', summary: '+5% Tăng Sát Thương chung (từ kỹ năng đặc biệt Kỳ Hữu / 麒佑)',                    bonusDmgPct: 5 },
+  { id: 'toai-mong',   label: 'Toái Mộng',   icon: '/images/icon-phai/toai-mong.png',   color: '#0284c7', summary: '+2% Tấn Công (từ kỹ năng đặc biệt Nhất Mộng Thiên Nhất / 一梦千一)',               attackPct: 2 },
+  { id: 'to-van',      label: 'Tố Vấn',      icon: '/images/icon-phai/to-van.png',      color: '#db2777', summary: '+6% ST kỹ năng phái (từ kỹ năng đặc biệt Thiên Vấn / 天问)',                       bonusDmgPct: 6 },
+  { id: 'trieu-quang', label: 'Triều Quang', icon: '/images/icon-phai/trieu-quang.png', color: '#1d4ed8', summary: '+9% ST kỹ năng phái (từ kỹ năng đặc biệt Hãn Hải Lưu Thâm / 瀚海流深)',            bonusDmgPct: 9 },
+];
+
+function SchoolSelect({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const current = SCHOOL_PRESETS.find(s => s.id === value) ?? SCHOOL_PRESETS[0];
+
+  useEffect(() => {
+    if (!open) return;
+    const onOutside = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('keydown', onEsc);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative">
+      <div className="text-[11px] font-semibold mb-1" style={{ color: 'var(--text-2)' }}>
+        Môn phái (tự cộng buff cơ bản)
+      </div>
+      <button
+        type="button"
+        onClick={() => setOpen(v => !v)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-medium border cursor-pointer transition-colors"
+        style={{
+          backgroundColor: 'var(--bg-sunken)',
+          borderColor: open ? current.color : 'var(--border)',
+          color: 'var(--text-1)',
+        }}
+      >
+        <span className="flex items-center gap-2 min-w-0">
+          {current.icon ? (
+            <img src={current.icon} alt={current.label} className="w-5 h-5 object-contain shrink-0" />
+          ) : (
+            <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: current.color }} />
+          )}
+          <span className="font-bold truncate" style={{ color: current.id === 'none' ? 'var(--text-1)' : current.color }}>
+            {current.label}
+          </span>
+        </span>
+        <motion.span
+          animate={{ rotate: open ? 180 : 0 }}
+          transition={{ duration: 0.18 }}
+          className="shrink-0 flex"
+          style={{ color: 'var(--text-3)' }}
+        >
+          <ChevronDown size={15} />
+        </motion.span>
+      </button>
+
+      {current.id !== 'none' && (
+        <div className="text-[11px] font-medium mt-1.5 px-2.5 py-1 rounded-lg border" style={{ backgroundColor: `${current.color}10`, borderColor: `${current.color}30`, color: current.color }}>
+          Buff tự áp dụng: <strong>{current.summary}</strong>
+        </div>
+      )}
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            role="listbox"
+            initial={{ opacity: 0, y: -4, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.97 }}
+            transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+            className="absolute left-0 right-0 z-50 mt-1.5 rounded-xl border p-1.5 shadow-lg max-h-64 overflow-y-auto custom-scrollbar"
+            style={{
+              backgroundColor: 'var(--bg-card)',
+              borderColor: 'var(--border)',
+              boxShadow: '0 12px 28px rgba(0,0,0,0.12)',
+            }}
+          >
+            {SCHOOL_PRESETS.map(school => {
+              const active = school.id === value;
+              return (
+                <button
+                  key={school.id}
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  onClick={() => { onChange(school.id); setOpen(false); }}
+                  className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm cursor-pointer transition-colors text-left"
+                  style={{
+                    backgroundColor: active ? `${school.color}14` : 'transparent',
+                    color: active ? school.color : 'var(--text-1)',
+                    fontWeight: active ? 700 : 500,
+                  }}
+                  onMouseEnter={e => { if (!active) e.currentTarget.style.backgroundColor = 'var(--bg-hover)'; }}
+                  onMouseLeave={e => { if (!active) e.currentTarget.style.backgroundColor = 'transparent'; }}
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    {school.icon ? (
+                      <img src={school.icon} alt={school.label} className="w-5 h-5 object-contain shrink-0" />
+                    ) : (
+                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: school.color }} />
+                    )}
+                    <span className="truncate">{school.label}</span>
+                  </span>
+                  {active && <Check size={14} style={{ color: school.color, flexShrink: 0 }} />}
+                </button>
+              );
+            })}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 // Danh sách phó bản / boss mục tiêu (lấy từ nshm/js/main-WTF6WA6Z.js)
 const BOSS_PRESETS = [
   {
@@ -611,8 +766,11 @@ const DEFAULT_PVE = {
 function PveCalculatorTab() {
   const [p, setP] = useState(DEFAULT_PVE);
   const [selectedBossId, setSelectedBossId] = useState(BOSS_PRESETS[0].id);
+  const [selectedSchoolId, setSelectedSchoolId] = useState('none');
   const set = <K extends keyof typeof DEFAULT_PVE>(k: K, v: number) =>
     setP(prev => ({ ...prev, [k]: v }));
+
+  const schoolBuff = SCHOOL_PRESETS.find(s => s.id === selectedSchoolId) ?? SCHOOL_PRESETS[0];
 
   const activeBoss = BOSS_PRESETS.find(b => b.id === selectedBossId);
   const isCustomBoss =
@@ -623,20 +781,26 @@ function PveCalculatorTab() {
 
   const result = useMemo(() => {
     const gradeCoeff = 8 * (p.level - 75) - 2;
-    const realDef = p.bossDefense * (1 - p.ignoreDefenseObjPct / 100);
+    const effAttack = p.attack * (1 + (schoolBuff.attackPct ?? 0) / 100);
+    const effCrit = p.criticalStrike * (1 + (schoolBuff.critPct ?? 0) / 100);
+    const effIgnoreDefObjPct = p.ignoreDefenseObjPct + (schoolBuff.ignoreDefObjPct ?? 0);
+    const effBonusDmgPct = p.bonusDmgPct + (schoolBuff.bonusDmgPct ?? 0);
+    const effSpeedPct = p.attackSpeedPct + (schoolBuff.attackSpeedPct ?? 0);
+
+    const realDef = p.bossDefense * (1 - effIgnoreDefObjPct / 100);
     const remainDef = Math.max(0, realDef - p.ignoreDefense);
     const defenseReduction = Math.min(0.8, remainDef / (remainDef + PVE_DEF_COEFF));
     const defensePenetrateRate = 1 - defenseReduction;
 
     const critRate = clamp(
-      1 / (1 + Math.exp(1 - (p.criticalStrike - p.bossCritResist) / PVE_CRIT_COEFF)) +
+      1 / (1 + Math.exp(1 - (effCrit - p.bossCritResist) / PVE_CRIT_COEFF)) +
         p.criticalStrikeRatePct / 100,
       0.05,
       1
     );
 
     const baseAttackDamage =
-      (gradeCoeff + p.attack + p.leaderRestrained + p.skillEnhancement - p.bossResist) *
+      (gradeCoeff + effAttack + p.leaderRestrained + p.skillEnhancement - p.bossResist) *
       defensePenetrateRate;
 
     const critMultiplier = 1 + critRate * (p.criticalStrikeHarmPct / 100 - 1);
@@ -644,8 +808,8 @@ function PveCalculatorTab() {
       Math.max(0, baseAttackDamage) *
       critMultiplier *
       (1 + p.leaderRestrainedPct / 100) *
-      (1 + p.bonusDmgPct / 100) *
-      (1 + (p.attackSpeedPct / 100) * 0.5);
+      (1 + effBonusDmgPct / 100) *
+      (1 + (effSpeedPct / 100) * 0.5);
 
     return {
       gradeCoeff,
@@ -658,7 +822,7 @@ function PveCalculatorTab() {
       critMultiplier,
       finalDamage,
     };
-  }, [p]);
+  }, [p, schoolBuff]);
 
   return (
     <div className="space-y-5">
@@ -677,26 +841,27 @@ function PveCalculatorTab() {
             </div>
             <button
               type="button"
-              onClick={() => setP(DEFAULT_PVE)}
+              onClick={() => { setP(DEFAULT_PVE); setSelectedSchoolId('none'); }}
               className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer border"
               style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
             >
               <RotateCcw size={11} /> Mặc định
             </button>
           </div>
+          <SchoolSelect value={selectedSchoolId} onChange={setSelectedSchoolId} />
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <NumField label="Cấp độ" value={p.level} onChange={v => set('level', v)} />
-            <NumField label="Tấn Công" value={p.attack} onChange={v => set('attack', v)} accent="#dc2626" />
+            <NumField label="Tấn Công" value={p.attack} onChange={v => set('attack', v)} accent="#dc2626" bonusText={schoolBuff.attackPct ? `+${schoolBuff.attackPct}%` : undefined} />
             <NumField label="Phá Phòng" value={p.ignoreDefense} onChange={v => set('ignoreDefense', v)} accent="#1e40af" />
-            <NumField label="Hội Tâm" value={p.criticalStrike} onChange={v => set('criticalStrike', v)} accent="#6b21a8" />
+            <NumField label="Hội Tâm" value={p.criticalStrike} onChange={v => set('criticalStrike', v)} accent="#6b21a8" bonusText={schoolBuff.critPct ? `+${schoolBuff.critPct}%` : undefined} />
             <NumField label="Tỷ lệ Hội Tâm thêm" value={p.criticalStrikeRatePct} onChange={v => set('criticalStrikeRatePct', v)} suffix="%" />
             <NumField label="Sát Thương Hội Tâm" value={p.criticalStrikeHarmPct} onChange={v => set('criticalStrikeHarmPct', v)} suffix="%" />
             <NumField label="Khắc Chế Thủ Lĩnh" value={p.leaderRestrained} onChange={v => set('leaderRestrained', v)} />
             <NumField label="Khắc Chế Thủ Lĩnh %" value={p.leaderRestrainedPct} onChange={v => set('leaderRestrainedPct', v)} suffix="%" />
             <NumField label="Tăng Cường Kỹ Năng" value={p.skillEnhancement} onChange={v => set('skillEnhancement', v)} />
-            <NumField label="Bỏ Qua Phòng Ngự %" value={p.ignoreDefenseObjPct} onChange={v => set('ignoreDefenseObjPct', v)} suffix="%" />
-            <NumField label="Tăng Sát Thương %" value={p.bonusDmgPct} onChange={v => set('bonusDmgPct', v)} suffix="%" />
-            <NumField label="Tốc Đánh %" value={p.attackSpeedPct} onChange={v => set('attackSpeedPct', v)} suffix="%" />
+            <NumField label="Bỏ Qua Phòng Ngự %" value={p.ignoreDefenseObjPct} onChange={v => set('ignoreDefenseObjPct', v)} suffix="%" bonusText={schoolBuff.ignoreDefObjPct ? `+${schoolBuff.ignoreDefObjPct}%` : undefined} />
+            <NumField label="Tăng Sát Thương %" value={p.bonusDmgPct} onChange={v => set('bonusDmgPct', v)} suffix="%" bonusText={schoolBuff.bonusDmgPct ? `+${schoolBuff.bonusDmgPct}%` : undefined} />
+            <NumField label="Tốc Đánh %" value={p.attackSpeedPct} onChange={v => set('attackSpeedPct', v)} suffix="%" bonusText={schoolBuff.attackSpeedPct ? `+${schoolBuff.attackSpeedPct}%` : undefined} />
           </div>
         </div>
 
@@ -818,18 +983,27 @@ const DEFAULT_PVP = {
 
 function PvpCalculatorTab() {
   const [p, setP] = useState(DEFAULT_PVP);
+  const [selectedSchoolId, setSelectedSchoolId] = useState('none');
   const set = <K extends keyof typeof DEFAULT_PVP>(k: K, v: number) =>
     setP(prev => ({ ...prev, [k]: v }));
 
+  const schoolBuff = SCHOOL_PRESETS.find(s => s.id === selectedSchoolId) ?? SCHOOL_PRESETS[0];
+
   const result = useMemo(() => {
     const gradeCoeff = 8 * (p.level - 75) - 2;
-    const realDef = p.targetDefense * (1 - p.ignoreDefenseObjPct / 100);
+    const effAttack = p.attack * (1 + (schoolBuff.attackPct ?? 0) / 100);
+    const effCrit = p.criticalStrike * (1 + (schoolBuff.critPct ?? 0) / 100);
+    const effIgnoreDefObjPct = p.ignoreDefenseObjPct + (schoolBuff.ignoreDefObjPct ?? 0);
+    const effBonusDmgPct = schoolBuff.bonusDmgPct ?? 0;
+    const effSpeedPct = schoolBuff.attackSpeedPct ?? 0;
+
+    const realDef = p.targetDefense * (1 - effIgnoreDefObjPct / 100);
     const remainDef = Math.max(0, realDef - p.ignoreDefense);
     const defenseReduction = Math.min(0.8, remainDef / (remainDef + PVP_DEF_COEFF));
     const defensePenetrateRate = 1 - defenseReduction;
 
     const critRate = clamp(
-      1 / (1 + Math.exp(1 - (p.criticalStrike - p.targetCritResist) / PVP_CRIT_COEFF)) +
+      1 / (1 + Math.exp(1 - (effCrit - p.targetCritResist) / PVP_CRIT_COEFF)) +
         p.criticalStrikeRatePct / 100,
       0.05,
       1
@@ -843,11 +1017,11 @@ function PvpCalculatorTab() {
     const dmgReduce = Math.max(0, p.targetSkillDmgReducePct / 100);
 
     const attackDamage =
-      (gradeCoeff + p.attack + p.schoolRestrained - p.targetSchoolResist + p.skillEnhancement) *
+      (gradeCoeff + effAttack + p.schoolRestrained - p.targetSchoolResist + p.skillEnhancement) *
       defensePenetrateRate;
 
-    const d = Math.max(0, attackDamage) * (1 + schoolPct) * (1 - dmgReduce);
-    const expectation = d * (1 + critRate * (effectiveCritMult - 1));
+    const d = Math.max(0, attackDamage) * (1 + schoolPct) * (1 - dmgReduce) * (1 + effBonusDmgPct / 100);
+    const expectation = d * (1 + critRate * (effectiveCritMult - 1)) * (1 + (effSpeedPct / 100) * 0.5);
     const normalHit = d * (p.skillMagnificationPct / 100) * 0.5;
     const blockHit = normalHit * (1 - p.skillBlockRatioPct / 100);
     const critHit = normalHit * ((p.criticalStrikeHarmPct - p.targetCritDmgResistPct) / 100);
@@ -865,7 +1039,7 @@ function PvpCalculatorTab() {
       critHit,
       survivability,
     };
-  }, [p]);
+  }, [p, schoolBuff]);
 
   return (
     <div className="space-y-5">
@@ -884,23 +1058,24 @@ function PvpCalculatorTab() {
             </div>
             <button
               type="button"
-              onClick={() => setP(DEFAULT_PVP)}
+              onClick={() => { setP(DEFAULT_PVP); setSelectedSchoolId('none'); }}
               className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer border"
               style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
             >
               <RotateCcw size={11} /> Mặc định
             </button>
           </div>
+          <SchoolSelect value={selectedSchoolId} onChange={setSelectedSchoolId} />
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <NumField label="Cấp độ" value={p.level} onChange={v => set('level', v)} />
-            <NumField label="Tấn Công" value={p.attack} onChange={v => set('attack', v)} accent="#dc2626" />
+            <NumField label="Tấn Công" value={p.attack} onChange={v => set('attack', v)} accent="#dc2626" bonusText={schoolBuff.attackPct ? `+${schoolBuff.attackPct}%` : undefined} />
             <NumField label="Phá Phòng" value={p.ignoreDefense} onChange={v => set('ignoreDefense', v)} accent="#1e40af" />
-            <NumField label="Hội Tâm" value={p.criticalStrike} onChange={v => set('criticalStrike', v)} accent="#6b21a8" />
+            <NumField label="Hội Tâm" value={p.criticalStrike} onChange={v => set('criticalStrike', v)} accent="#6b21a8" bonusText={schoolBuff.critPct ? `+${schoolBuff.critPct}%` : undefined} />
             <NumField label="Tỷ lệ Hội Tâm thêm" value={p.criticalStrikeRatePct} onChange={v => set('criticalStrikeRatePct', v)} suffix="%" />
             <NumField label="Sát Thương Hội Tâm" value={p.criticalStrikeHarmPct} onChange={v => set('criticalStrikeHarmPct', v)} suffix="%" />
             <NumField label="Khắc Chế Lưu Phái" value={p.schoolRestrained} onChange={v => set('schoolRestrained', v)} />
             <NumField label="Khắc Chế Lưu Phái %" value={p.schoolRestrainedPct} onChange={v => set('schoolRestrainedPct', v)} suffix="%" />
-            <NumField label="Bỏ Qua Phòng Ngự %" value={p.ignoreDefenseObjPct} onChange={v => set('ignoreDefenseObjPct', v)} suffix="%" />
+            <NumField label="Bỏ Qua Phòng Ngự %" value={p.ignoreDefenseObjPct} onChange={v => set('ignoreDefenseObjPct', v)} suffix="%" bonusText={schoolBuff.ignoreDefObjPct ? `+${schoolBuff.ignoreDefObjPct}%` : undefined} />
             <NumField label="Hệ số kỹ năng %" value={p.skillMagnificationPct} onChange={v => set('skillMagnificationPct', v)} suffix="%" />
             <NumField label="Tỷ lệ Đỡ kỹ năng %" value={p.skillBlockRatioPct} onChange={v => set('skillBlockRatioPct', v)} suffix="%" />
           </div>
