@@ -205,6 +205,74 @@ function StatSelect({ value, onChange }: { value: StatKey; onChange: (key: StatK
   );
 }
 
+// ── Smart Number Input (replaces leading "0" cleanly when typing) ────────────
+function sanitizeNumberDraft(raw: string): string {
+  if (raw === '' || raw === '-' || raw === '.') return raw;
+  // Strip leading zeros before non-dot digits: "05" -> "5", "00" -> "0", "-05" -> "-5"
+  return raw.replace(/^(-?)0+(\d)/, '$1$2');
+}
+
+function SmartNumberInput({
+  value,
+  onChange,
+  step = 1,
+  className,
+  style,
+}: {
+  value: number;
+  onChange: (n: number) => void;
+  step?: number;
+  className?: string;
+  style?: React.CSSProperties;
+}) {
+  const [text, setText] = useState(String(value));
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) {
+      setText(String(value));
+    } else if (Number(text) !== value && text !== '' && text !== '-' && text !== '.') {
+      setText(String(value));
+    }
+  }, [value, focused]);
+
+  return (
+    <input
+      type="number"
+      step={step}
+      value={text}
+      onFocus={e => {
+        setFocused(true);
+        if (value === 0) e.currentTarget.select();
+      }}
+      onBlur={() => {
+        setFocused(false);
+        const parsed = Number(text);
+        if (text === '' || isNaN(parsed)) {
+          setText('0');
+          onChange(0);
+        } else {
+          setText(String(parsed));
+        }
+      }}
+      onChange={e => {
+        const cleaned = sanitizeNumberDraft(e.target.value);
+        setText(cleaned);
+        if (cleaned === '' || cleaned === '-' || cleaned === '.') {
+          onChange(0);
+          return;
+        }
+        const parsed = Number(cleaned);
+        if (!isNaN(parsed)) {
+          onChange(parsed);
+        }
+      }}
+      className={className}
+      style={style}
+    />
+  );
+}
+
 // ── Reusable Number Input ────────────────────────────────────────────────────
 function NumField({
   label, value, onChange, step = 1, suffix, accent, bonusText,
@@ -213,12 +281,12 @@ function NumField({
   step?: number; suffix?: string; accent?: string; bonusText?: string;
 }) {
   return (
-    <label className="flex flex-col gap-1 text-[11px] font-semibold" style={{ color: 'var(--text-2)' }}>
+    <label className="flex flex-col gap-1 text-xs font-semibold" style={{ color: 'var(--text-2)' }}>
       <span className="flex items-center justify-between gap-1">
         <span className="truncate">{label}</span>
         {bonusText && (
           <span
-            className="shrink-0 text-[9.5px] font-extrabold px-1.5 py-0.5 rounded-md leading-none"
+            className="shrink-0 text-[10.5px] font-extrabold px-1.5 py-0.5 rounded-md leading-none"
             style={{ backgroundColor: 'rgba(22,163,74,0.12)', color: '#15803d' }}
           >
             {bonusText}
@@ -226,17 +294,16 @@ function NumField({
         )}
       </span>
       <div className="relative flex items-center">
-        <input
-          type="number"
+        <SmartNumberInput
           step={step}
           value={value}
-          onChange={e => onChange(Number(e.target.value) || 0)}
-          className="w-full px-3 py-1.5 rounded-xl text-sm font-bold border outline-none transition-colors"
+          onChange={onChange}
+          className="w-full px-3 py-2 rounded-xl text-[15px] font-bold border outline-none transition-colors"
           style={{
             backgroundColor: 'var(--bg-sunken)',
             borderColor: bonusText ? 'rgba(22,163,74,0.45)' : 'var(--border)',
             color: accent || 'var(--text-1)',
-            paddingRight: suffix ? 28 : 12,
+            paddingRight: suffix ? 30 : 12,
             fontVariantNumeric: 'tabular-nums',
           }}
         />
@@ -351,10 +418,9 @@ function BasicConverterTab() {
                       className="flex items-center gap-2"
                     >
                       <StatSelect value={row.key} onChange={key => updateRow(side, row.id, { key })} />
-                      <input
-                        type="number"
+                      <SmartNumberInput
                         value={row.value}
-                        onChange={e => updateRow(side, row.id, { value: Number(e.target.value) })}
+                        onChange={val => updateRow(side, row.id, { value: val })}
                         className="w-24 px-3 py-2 rounded-xl text-sm font-bold text-right border outline-none"
                         style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: accent }}
                       />
@@ -520,7 +586,7 @@ function SchoolSelect({ value, onChange }: { value: string; onChange: (id: strin
 
   return (
     <div ref={ref} className="relative">
-      <div className="text-[11px] font-semibold mb-1" style={{ color: 'var(--text-2)' }}>
+      <div className="text-xs font-semibold mb-1" style={{ color: 'var(--text-2)' }}>
         Môn phái (tự cộng buff cơ bản)
       </div>
       <button
@@ -556,7 +622,7 @@ function SchoolSelect({ value, onChange }: { value: string; onChange: (id: strin
       </button>
 
       {current.id !== 'none' && (
-        <div className="text-[11px] font-medium mt-1.5 px-2.5 py-1 rounded-lg border" style={{ backgroundColor: `${current.color}10`, borderColor: `${current.color}30`, color: current.color }}>
+        <div className="text-xs font-medium mt-1.5 px-3 py-1.5 rounded-lg border" style={{ backgroundColor: `${current.color}10`, borderColor: `${current.color}30`, color: current.color }}>
           Buff tự áp dụng: <strong>{current.summary}</strong>
         </div>
       )}
@@ -657,7 +723,7 @@ function BossSelect({
 
   return (
     <div ref={ref} className="relative">
-      <div className="text-[11px] font-semibold mb-1" style={{ color: 'var(--text-2)' }}>
+      <div className="text-xs font-semibold mb-1" style={{ color: 'var(--text-2)' }}>
         Phó bản / Boss mục tiêu
       </div>
       <button
@@ -927,8 +993,8 @@ function PveCalculatorTab() {
                   className="rounded-lg p-2 border text-center"
                   style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
                 >
-                  <div className="text-[10px] font-semibold" style={{ color: 'var(--text-3)' }}>{m.label}</div>
-                  <div className="text-sm font-extrabold mt-0.5" style={{ color: m.color, fontVariantNumeric: 'tabular-nums' }}>
+                  <div className="text-xs font-semibold" style={{ color: 'var(--text-3)' }}>{m.label}</div>
+                  <div className="text-base font-extrabold mt-0.5" style={{ color: m.color, fontVariantNumeric: 'tabular-nums' }}>
                     {m.val}
                   </div>
                 </div>
@@ -940,10 +1006,10 @@ function PveCalculatorTab() {
 
       {/* Formula Reference Card */}
       <div
-        className="rounded-2xl border p-5 space-y-2.5 shadow-sm text-xs leading-relaxed"
+        className="rounded-2xl border p-5 space-y-2.5 shadow-sm text-[13px] leading-relaxed"
         style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
       >
-        <p className="font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-3)' }}>
+        <p className="text-xs font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-3)' }}>
           Công thức PVE áp dụng
         </p>
         <div>• <strong>Hệ số cấp</strong> = <code>8 × (Cấp − 75) − 2</code></div>
@@ -1118,28 +1184,58 @@ function PvpCalculatorTab() {
 
             <div className="grid grid-cols-3 gap-2">
               {[
-                { label: 'Đòn bị Đỡ', val: fmtNum(result.blockHit, 0), color: '#64748b' },
-                { label: 'Đòn thường', val: fmtNum(result.normalHit, 0), color: '#1e40af' },
-                { label: 'Đòn Bạo kích', val: fmtNum(result.critHit, 0), color: '#dc2626' },
+                {
+                  label: 'Đòn bị Đỡ',
+                  val: fmtNum(result.blockHit, 0),
+                  color: '#64748b',
+                  tip: 'Sát thương khi đối thủ đỡ được chiêu (mặc định giảm theo % Tỷ lệ Đỡ kỹ năng). Công thức: Đòn thường × (1 − % Tỷ lệ Đỡ).',
+                },
+                {
+                  label: 'Đòn thường',
+                  val: fmtNum(result.normalHit, 0),
+                  color: '#1e40af',
+                  tip: 'Sát thương bình thường khi chiêu đánh trúng mà không bị đỡ và không bạo kích. Hệ số 0.5 là mức cân bằng PVP.',
+                },
+                {
+                  label: 'Đòn Bạo kích',
+                  val: fmtNum(result.critHit, 0),
+                  color: '#dc2626',
+                  tip: 'Sát thương khi chiêu nổ Hội Tâm (chí mạng): Đòn thường × (Sát Thương Hội Tâm − Kháng Sát Thương Hội Tâm).',
+                },
               ].map(m => (
                 <div
                   key={m.label}
                   className="rounded-lg p-2.5 border text-center"
                   style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
                 >
-                  <div className="text-[10px] font-semibold" style={{ color: 'var(--text-3)' }}>{m.label}</div>
-                  <div className="text-base font-extrabold mt-0.5" style={{ color: m.color, fontVariantNumeric: 'tabular-nums' }}>
+                  <div className="text-xs font-semibold flex items-center justify-center gap-1" style={{ color: 'var(--text-3)' }}>
+                    <span>{m.label}</span>
+                    <HelpTooltip text={m.tip} />
+                  </div>
+                  <div className="text-lg font-extrabold mt-0.5" style={{ color: m.color, fontVariantNumeric: 'tabular-nums' }}>
                     {m.val}
                   </div>
                 </div>
               ))}
             </div>
 
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold" style={{ color: 'var(--text-2)' }}>
-              <span>Xuyên thủ: <strong style={{ color: '#1e40af' }}>{fmtPct(result.defensePenetrateRate)}</strong></span>
-              <span>Tỷ lệ HT: <strong style={{ color: '#6b21a8' }}>{fmtPct(result.critRate)}</strong></span>
-              <span>Khắc chế ròng: <strong style={{ color: '#b45309' }}>{fmtPct(result.schoolPct)}</strong></span>
-              <span>Điểm sinh tồn địch: <strong style={{ color: '#15803d' }}>{fmtNum(result.survivability, 1)}</strong></span>
+            <div className="flex flex-wrap xl:flex-nowrap items-center justify-between gap-x-3 gap-y-1.5 text-xs font-semibold whitespace-nowrap" style={{ color: 'var(--text-2)' }}>
+              <span className="inline-flex items-center gap-1">
+                Xuyên thủ: <strong style={{ color: '#1e40af' }}>{fmtPct(result.defensePenetrateRate)}</strong>
+                <HelpTooltip text="Tỷ lệ sát thương xuyên qua Phòng Ngự địch sau khi trừ Phá Phòng (tối thiểu 20%, vì Phòng Ngự giảm tối đa 80%)." />
+              </span>
+              <span className="inline-flex items-center gap-1">
+                Tỷ lệ HT: <strong style={{ color: '#6b21a8' }}>{fmtPct(result.critRate)}</strong>
+                <HelpTooltip text="Xác suất nổ Hội Tâm (chí mạng) thực tế sau khi trừ Kháng Hội Tâm của đối thủ (giới hạn từ 5% đến 100%)." />
+              </span>
+              <span className="inline-flex items-center gap-1">
+                Khắc chế ròng: <strong style={{ color: '#b45309' }}>{fmtPct(result.schoolPct)}</strong>
+                <HelpTooltip text="Phần chênh lệch thực tế = % Khắc Chế Lưu Phái của bạn − % Chống Đỡ Lưu Phái của địch (giới hạn từ −35% đến +30%)." />
+              </span>
+              <span className="inline-flex items-center gap-1">
+                Sinh tồn địch: <strong style={{ color: '#15803d' }}>{fmtNum(result.survivability, 1)}</strong>
+                <HelpTooltip text="Điểm sinh tồn (độ trâu) tương đối của đối thủ: Khí Huyết địch / (Sát thương kỳ vọng × 0.5). Số càng cao càng chịu đòn lâu." />
+              </span>
             </div>
           </div>
         </div>
@@ -1147,10 +1243,10 @@ function PvpCalculatorTab() {
 
       {/* Formula Reference Card */}
       <div
-        className="rounded-2xl border p-5 space-y-2.5 shadow-sm text-xs leading-relaxed"
+        className="rounded-2xl border p-5 space-y-2.5 shadow-sm text-[13px] leading-relaxed"
         style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
       >
-        <p className="font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-3)' }}>
+        <p className="text-xs font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-3)' }}>
           Công thức PVP áp dụng
         </p>
         <div>• <strong>Tỷ lệ Xuyên Thủ PVP</strong> = <code>1 − min(0.8, Phòng Ngự còn lại / (Phòng Ngự còn lại + 1.5 × 66^1.8))</code> <em>(giảm sát thương tối đa 80%)</em></div>
@@ -1190,7 +1286,7 @@ function HelpTooltip({ text }: { text: string }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 4, scale: 0.96 }}
             transition={{ duration: 0.14 }}
-            className="absolute right-0 bottom-full mb-2 z-50 w-64 rounded-xl border p-2.5 text-[11px] font-normal leading-relaxed shadow-lg pointer-events-none"
+            className="absolute right-0 bottom-full mb-2 z-50 w-72 rounded-xl border p-3 text-xs font-normal leading-relaxed shadow-lg pointer-events-none"
             style={{
               backgroundColor: 'var(--bg-card)',
               borderColor: 'var(--border-strong)',
@@ -1369,10 +1465,10 @@ function AllFormulasTab() {
     <div className="space-y-4">
       {/* Quick glossary for common symbols */}
       <div
-        className="rounded-2xl border px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11.5px] shadow-sm"
+        className="rounded-2xl border px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] shadow-sm"
         style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
       >
-        <span className="font-black uppercase tracking-wider text-[10px]" style={{ color: '#dc2626' }}>
+        <span className="font-black uppercase tracking-wider text-xs" style={{ color: '#dc2626' }}>
           Chú thích ký hiệu:
         </span>
         <span><strong>max(a, b)</strong>: lấy số lớn hơn</span>
@@ -1397,7 +1493,7 @@ function AllFormulasTab() {
                 className="w-2.5 h-2.5 rounded-full shrink-0"
                 style={{ backgroundColor: section.color }}
               />
-              <h3 className="text-xs font-black uppercase tracking-wider" style={{ color: section.color }}>
+              <h3 className="text-sm font-black uppercase tracking-wider" style={{ color: section.color }}>
                 {section.title}
               </h3>
             </div>
@@ -1406,23 +1502,23 @@ function AllFormulasTab() {
               {section.items.map(item => (
                 <div
                   key={item.name}
-                  className="rounded-xl p-3 border space-y-1"
+                  className="rounded-xl p-3.5 border space-y-1.5"
                   style={{ backgroundColor: section.bg, borderColor: section.border }}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold" style={{ color: 'var(--text-1)' }}>
+                    <span className="text-sm font-bold" style={{ color: 'var(--text-1)' }}>
                       {item.name}
                     </span>
                     {item.tooltip && <HelpTooltip text={item.tooltip} />}
                   </div>
                   <div
-                    className="text-xs font-semibold break-words leading-relaxed"
+                    className="text-[13px] font-semibold break-words leading-relaxed"
                     style={{ color: section.color, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
                   >
                     {item.formula}
                   </div>
                   {item.note && (
-                    <div className="text-[11px] leading-relaxed" style={{ color: 'var(--text-2)' }}>
+                    <div className="text-xs leading-relaxed" style={{ color: 'var(--text-2)' }}>
                       {item.note}
                     </div>
                   )}
@@ -1452,7 +1548,7 @@ export default function QuyDoiChiSo() {
       className="min-h-full py-6 md:py-8 px-4 md:px-6"
       style={{ backgroundColor: 'var(--bg-page)', color: 'var(--text-1)' }}
     >
-      <div className="max-w-[1140px] mx-auto space-y-5">
+      <div className="max-w-[1280px] mx-auto space-y-5">
 
         {/* Clean Tab Bar */}
         <motion.div
