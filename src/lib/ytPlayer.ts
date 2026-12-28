@@ -57,11 +57,15 @@ let _player: YT.Player | null = null;
 let _ready = false;
 let _progressTimer: ReturnType<typeof setInterval> | null = null;
 let _bufferingTimer: ReturnType<typeof setTimeout> | null = null;
+let _metaTimers: ReturnType<typeof setTimeout>[] = [];
 let _unlockBound = false;
 let _userPaused = false;
 let _initialMuteUnlock = false; // muted để vượt autoplay policy, chưa unmute lần đầu
 let _listeners: Listener[] = [];
 let _navigating = false; // đang chuyển bài — bỏ qua PAUSED/UNSTARTED
+let _switchingPlaylist = false;
+let _stalePlaylistFirstId = '';
+let _stalePlaylistVideoId = '';
 let _consecutiveErrors = 0;
 let _noticeTimer: ReturnType<typeof setTimeout> | null = null;
 const _unavailableSet = new Set<string>();
@@ -105,12 +109,55 @@ function emit() {
   _listeners.forEach(fn => fn({ ..._state }));
 }
 
-function updatePlaylistInfo() {
+function clearMetaTimers() {
+  _metaTimers.forEach(t => clearTimeout(t));
+  _metaTimers = [];
+}
+
+function scheduleMetaUpdates() {
+  clearMetaTimers();
+  _metaTimers = [
+    setTimeout(updateMeta, 400),
+    setTimeout(updateMeta, 1100),
+    setTimeout(updateMeta, 2200),
+    setTimeout(() => {
+      _switchingPlaylist = false;
+      updateMeta();
+    }, 3200),
+  ];
+}
+
+function isStalePlaylistSnapshot(ids: string[], videoId?: string): boolean {
+  if (!_switchingPlaylist) return false;
+  if (ids.length > 0 && _stalePlaylistFirstId && ids[0] === _stalePlaylistFirstId) {
+    return true;
+  }
+  if (ids.length === 0 && videoId && _stalePlaylistVideoId && videoId === _stalePlaylistVideoId) {
+    return true;
+  }
+  return false;
+}
+
+function updatePlaylistInfo(): boolean {
   try {
     const ids = ((_player as any)?.getPlaylist?.() as string[]) || [];
     if (ids.length > 0) {
+      if (isStalePlaylistSnapshot(ids)) return false;
+
+      // New playlist actually loaded!
+      if (_switchingPlaylist && _stalePlaylistFirstId && ids[0] !== _stalePlaylistFirstId) {
+        _switchingPlaylist = false;
+        _stalePlaylistFirstId = '';
+        _stalePlaylistVideoId = '';
+      }
+
       _state.playlistLength = ids.length;
-      if (_state.playlistIds.length !== ids.length) {
+      const cur = _state.playlistIds;
+      const changed =
+        cur.length !== ids.length ||
+        cur[0] !== ids[0] ||
+        cur[cur.length - 1] !== ids[ids.length - 1];
+      if (changed) {
         _state.playlistIds = [...ids];
       }
     }
@@ -118,13 +165,27 @@ function updatePlaylistInfo() {
     if (typeof idx === 'number' && idx >= 0) {
       _state.playlistIndex = idx;
     }
-  } catch { /* ignore */ }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function updateMeta() {
   try {
     const data = (_player as any).getVideoData() as { title: string; author: string; video_id: string };
+    const ids = ((_player as any)?.getPlaylist?.() as string[]) || [];
+
+    // Ignore stale metadata while YouTube is still tearing down the previous playlist
+    if (isStalePlaylistSnapshot(ids, data?.video_id)) return;
+
+    if (!updatePlaylistInfo()) return;
+
     if (data?.video_id) {
+      if (_switchingPlaylist && _stalePlaylistVideoId && data.video_id === _stalePlaylistVideoId) return;
+      _switchingPlaylist = false;
+      _stalePlaylistFirstId = '';
+      _stalePlaylistVideoId = '';
       _state.videoId = data.video_id;
       _state.thumbnail = `https://i.ytimg.com/vi/${data.video_id}/hqdefault.jpg`;
     }
@@ -132,7 +193,6 @@ function updateMeta() {
     if (data?.author) _state.artist = data.author;
     const dur = _player!.getDuration();
     if (dur) _state.duration = dur;
-    updatePlaylistInfo();
     emit();
   } catch { /* ignore */ }
 }
@@ -266,9 +326,7 @@ export function initPlayer(elementId: string) {
           bindAutoplayUnlock();
           emit();
 
-          setTimeout(updateMeta, 500);
-          setTimeout(updateMeta, 1200);
-          setTimeout(updateMeta, 2500);
+          scheduleMetaUpdates();
         },
 
         onStateChange: (e: any) => {
@@ -468,6 +526,13 @@ export function switchPlaylist(key: PlaylistKey) {
   const target = getPlaylistConfig(key);
   const wasPlaying = _state.playing;
 
+  // Remember the old playlist so stale async events/timers are ignored
+  _stalePlaylistFirstId = _state.playlistIds[0] || '';
+  _stalePlaylistVideoId = _state.videoId || '';
+  _switchingPlaylist = true;
+
+  clearMetaTimers();
+  clearBufferingTimer();
   stopProgress();
   _consecutiveErrors = 0;
   _unavailableSet.clear();
@@ -496,8 +561,7 @@ export function switchPlaylist(key: PlaylistKey) {
       } else {
         (_player as any).cuePlaylist({ listType: 'playlist', list: target.id });
       }
-      setTimeout(updateMeta, 600);
-      setTimeout(updateMeta, 1600);
+      scheduleMetaUpdates();
     } catch { /* ignore */ }
   }
 }
