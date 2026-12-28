@@ -1,6 +1,6 @@
 import { motion, AnimatePresence, useScroll, useTransform } from 'motion/react';
 import { useEffect, useState, useRef } from 'react';
-import { Menu, X, Home, BookOpen, Swords, ChevronRight, Video, Monitor, ShieldAlert } from 'lucide-react';
+import { Menu, X, Home, BookOpen, Swords, ChevronRight, Video, Monitor, ShieldAlert, Calculator } from 'lucide-react';
 
 const ACCENT = '#00FFAA';
 
@@ -443,6 +443,9 @@ export default function Navbar({ onNavigate, currentPage }: {
             <GeneralDropdown openDropdown={openDropdown} leftItems={leftItems} monPhaiItems={monPhaiItems}
               isActive={isActive} handleNavigate={handleNavigate} cancelCloseDropdown={cancelCloseDropdown}
               closeDropdownDelayed={closeDropdownDelayed} openDropdownNow={openDropdownNow} />
+            <NavButton onClick={() => handleNavigate('quy-doi-chi-so')} isActive={isActive('quy-doi-chi-so')}>
+              <Calculator size={14} className="opacity-75 shrink-0" />Quy Đổi Chỉ Số &amp; Công Thức
+            </NavButton>
             <DungeonComboDropdown
               openDropdown={openDropdown}
               comboPhaiItems={comboPhaiItems}
@@ -597,6 +600,14 @@ export default function Navbar({ onNavigate, currentPage }: {
                   )}
                 </AnimatePresence>
               </div>
+
+              {/* ── Quy Đổi Chỉ Số & Công Thức ── */}
+              <MobileItem
+                label="Quy Đổi Chỉ Số & Công Thức"
+                icon={<Calculator size={15} />}
+                isActive={isActive('quy-doi-chi-so')}
+                onClick={() => handleNavigate('quy-doi-chi-so')}
+              />
 
               {/* ── Hướng Dẫn Combo Tay Các Phái ── */}
               <div>

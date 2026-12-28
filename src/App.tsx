@@ -16,6 +16,7 @@ import CoNghichThuyHan from './pages/CoNghichThuyHan';
 import VuKhiThuaAnh from './pages/VuKhiThuaAnh';
 import ThienPhu from './pages/ThienPhu';
 import TrangBiPage from './pages/TrangBi';
+import QuyDoiChiSo from './pages/QuyDoiChiSo';
 import AdminTrangBi from './pages/AdminTrangBi';
 import AdminCoNghich from './pages/AdminCoNghich';
 import ComboTayPage from './pages/ComboTayPage';
@@ -97,6 +98,7 @@ function AppLayout() {
                 <Route path="/vu-khi-thua-anh" element={<VuKhiThuaAnh />} />
                 <Route path="/thien-phu" element={<ThienPhu />} />
                 <Route path="/trang-bi" element={<TrangBiPage />} />
+                <Route path="/quy-doi-chi-so" element={<QuyDoiChiSo />} />
                 <Route path="/admin" element={<AdminTrangBi />} />
                 <Route path="/admin-co-nghich" element={<AdminCoNghich />} />
                 {allPhai.map(p => (
