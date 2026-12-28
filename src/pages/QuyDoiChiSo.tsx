@@ -1,7 +1,11 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Plus, Trash2, ArrowLeftRight, BookOpen, Swords, ChevronDown, Check } from 'lucide-react';
+import {
+  Plus, Trash2, ArrowLeftRight, BookOpen, Swords, Shield,
+  ChevronDown, Check, Flame, RotateCcw, ListFilter, HelpCircle,
+} from 'lucide-react';
 
+// ── Shared Types & Helpers ───────────────────────────────────────────────────
 type StatKey = 'suc_manh' | 'khi_hai' | 'can_cot' | 'than_phap' | 'suc_ben';
 
 interface StatRow {
@@ -34,41 +38,71 @@ const STAT_OPTIONS: Array<{
   { key: 'suc_ben',   label: 'Sức Bền',   zh: '耐力', color: '#854d0e', bg: 'rgba(234,179,8,0.12)'  },
 ];
 
-const NGU_DUY_INFO = [
-  {
-    name: 'Sức Mạnh',
-    color: '#b91c1c', bg: 'rgba(239,68,68,0.10)', border: 'rgba(239,68,68,0.28)',
-    effect: '1 điểm = +2.5 Tấn Công, +1 Phá Phòng.',
-  },
-  {
-    name: 'Khí Hải',
-    color: '#1e40af', bg: 'rgba(59,130,246,0.10)', border: 'rgba(59,130,246,0.28)',
-    effect: '1 điểm = +2.5 Tấn Công, +1 Phá Phòng.',
-  },
-  {
-    name: 'Căn Cốt',
-    color: '#15803d', bg: 'rgba(34,197,94,0.10)', border: 'rgba(34,197,94,0.28)',
-    effect: '1 điểm = +115 Khí Huyết tối đa, +1.0 Tấn Công, +0.25 Hồi Khí Huyết.',
-  },
-  {
-    name: 'Thân Pháp',
-    color: '#6b21a8', bg: 'rgba(168,85,247,0.10)', border: 'rgba(168,85,247,0.28)',
-    effect: '1 điểm = +6 Hội Tâm, +2 Kháng Hội Tâm.',
-  },
-  {
-    name: 'Sức Bền',
-    color: '#854d0e', bg: 'rgba(234,179,8,0.12)', border: 'rgba(234,179,8,0.32)',
-    effect: '1 điểm = +2.75 Phòng Ngự, +1.0 Tấn Công.',
-  },
-];
+// Formulas from nshm/js/main-WTF6WA6Z.js
+const PVE_DEF_COEFF = 1.5 * Math.pow(72, 1.8);
+const PVE_CRIT_COEFF = 0.6 * Math.pow(72, 1.8);
+const PVP_DEF_COEFF = 1.5 * Math.pow(66, 1.8);
+const PVP_CRIT_COEFF = 0.6 * Math.pow(66, 1.8);
 
-function StatSelect({
-  value,
-  onChange,
-}: {
-  value: StatKey;
-  onChange: (key: StatKey) => void;
-}) {
+function clamp(n: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, n));
+}
+
+function fmtNum(n: number, digits = 2): string {
+  if (!isFinite(n)) return '0';
+  return n.toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: digits });
+}
+
+function fmtPct(ratio: number): string {
+  if (!isFinite(ratio)) return '0%';
+  return `${(ratio * 100).toFixed(2)}%`;
+}
+
+function calcDerived(rows: StatRow[]): DerivedTotals {
+  const d: DerivedTotals = {
+    tanCong: 0, phaPhong: 0, hoiTam: 0,
+    khangHoiTam: 0, phongNgu: 0, khiHuyet: 0, hoiMau: 0,
+  };
+  for (const row of rows) {
+    const v = Number(row.value) || 0;
+    switch (row.key) {
+      case 'suc_manh':
+      case 'khi_hai':
+        d.tanCong += v * 2.5;
+        d.phaPhong += v * 1.0;
+        break;
+      case 'can_cot':
+        d.khiHuyet += v * 115;
+        d.tanCong += v * 1.0;
+        d.hoiMau += v * 0.25;
+        break;
+      case 'than_phap':
+        d.hoiTam += v * 6.0;
+        d.khangHoiTam += v * 2.0;
+        break;
+      case 'suc_ben':
+        d.phongNgu += v * 2.75;
+        d.tanCong += v * 1.0;
+        break;
+    }
+  }
+  return d;
+}
+
+function derivedToBadges(d: DerivedTotals): Array<{ label: string; value: number; color: string }> {
+  return [
+    { label: 'Tấn Công', value: d.tanCong, color: '#dc2626' },
+    { label: 'Phá Phòng', value: d.phaPhong, color: '#1e40af' },
+    { label: 'Hội Tâm', value: d.hoiTam, color: '#6b21a8' },
+    { label: 'Kháng Hội Tâm', value: d.khangHoiTam, color: '#6b21a8' },
+    { label: 'Phòng Ngự', value: d.phongNgu, color: '#854d0e' },
+    { label: 'Khí Huyết tối đa', value: d.khiHuyet, color: '#15803d' },
+    { label: 'Hồi Khí Huyết', value: d.hoiMau, color: '#15803d' },
+  ].filter(item => item.value > 0);
+}
+
+// ── Custom Styled Dropdown ───────────────────────────────────────────────────
+function StatSelect({ value, onChange }: { value: StatKey; onChange: (key: StatKey) => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const current = STAT_OPTIONS.find(o => o.key === value) ?? STAT_OPTIONS[0];
@@ -104,10 +138,7 @@ function StatSelect({
         }}
       >
         <span className="flex items-center gap-2 min-w-0">
-          <span
-            className="w-2.5 h-2.5 rounded-full shrink-0"
-            style={{ backgroundColor: current.color }}
-          />
+          <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: current.color }} />
           <span className="truncate">
             {current.label}{' '}
             <span style={{ color: 'var(--text-3)', fontWeight: 500 }}>({current.zh})</span>
@@ -146,28 +177,18 @@ function StatSelect({
                   type="button"
                   role="option"
                   aria-selected={active}
-                  onClick={() => {
-                    onChange(opt.key);
-                    setOpen(false);
-                  }}
+                  onClick={() => { onChange(opt.key); setOpen(false); }}
                   className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm cursor-pointer transition-colors"
                   style={{
                     backgroundColor: active ? opt.bg : 'transparent',
                     color: active ? opt.color : 'var(--text-1)',
                     fontWeight: active ? 700 : 500,
                   }}
-                  onMouseEnter={e => {
-                    if (!active) e.currentTarget.style.backgroundColor = 'var(--bg-hover)';
-                  }}
-                  onMouseLeave={e => {
-                    if (!active) e.currentTarget.style.backgroundColor = 'transparent';
-                  }}
+                  onMouseEnter={e => { if (!active) e.currentTarget.style.backgroundColor = 'var(--bg-hover)'; }}
+                  onMouseLeave={e => { if (!active) e.currentTarget.style.backgroundColor = 'transparent'; }}
                 >
                   <span className="flex items-center gap-2">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: opt.color }}
-                    />
+                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: opt.color }} />
                     <span>
                       {opt.label}{' '}
                       <span style={{ opacity: 0.65, fontWeight: 500 }}>({opt.zh})</span>
@@ -184,60 +205,40 @@ function StatSelect({
   );
 }
 
-function calcDerived(rows: StatRow[]): DerivedTotals {
-  const d: DerivedTotals = {
-    tanCong: 0,
-    phaPhong: 0,
-    hoiTam: 0,
-    khangHoiTam: 0,
-    phongNgu: 0,
-    khiHuyet: 0,
-    hoiMau: 0,
-  };
-  for (const row of rows) {
-    const v = Number(row.value) || 0;
-    switch (row.key) {
-      case 'suc_manh':
-      case 'khi_hai':
-        d.tanCong += v * 2.5;
-        d.phaPhong += v * 1.0;
-        break;
-      case 'can_cot':
-        d.khiHuyet += v * 115;
-        d.tanCong += v * 1.0;
-        d.hoiMau += v * 0.25;
-        break;
-      case 'than_phap':
-        d.hoiTam += v * 6.0;
-        d.khangHoiTam += v * 2.0;
-        break;
-      case 'suc_ben':
-        d.phongNgu += v * 2.75;
-        d.tanCong += v * 1.0;
-        break;
-    }
-  }
-  return d;
+// ── Reusable Number Input ────────────────────────────────────────────────────
+function NumField({
+  label, value, onChange, step = 1, suffix, accent,
+}: {
+  label: string; value: number; onChange: (n: number) => void;
+  step?: number; suffix?: string; accent?: string;
+}) {
+  return (
+    <label className="flex flex-col gap-1 text-[11px] font-semibold" style={{ color: 'var(--text-2)' }}>
+      <span>{label}</span>
+      <div className="relative flex items-center">
+        <input
+          type="number"
+          step={step}
+          value={value}
+          onChange={e => onChange(Number(e.target.value) || 0)}
+          className="w-full px-3 py-1.5 rounded-xl text-sm font-bold border outline-none transition-colors"
+          style={{
+            backgroundColor: 'var(--bg-sunken)',
+            borderColor: 'var(--border)',
+            color: accent || 'var(--text-1)',
+            paddingRight: suffix ? 28 : 12,
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        />
+        {suffix && (
+          <span className="absolute right-2.5 text-xs font-bold" style={{ color: 'var(--text-3)' }}>
+            {suffix}
+          </span>
+        )}
+      </div>
+    </label>
+  );
 }
-
-function fmtNum(n: number): string {
-  if (!isFinite(n)) return '0';
-  return n.toLocaleString('vi-VN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-}
-
-function derivedToBadges(d: DerivedTotals): Array<{ label: string; value: number; color: string }> {
-  return [
-    { label: 'Tấn Công', value: d.tanCong, color: '#dc2626' },
-    { label: 'Phá Phòng', value: d.phaPhong, color: '#1e40af' },
-    { label: 'Hội Tâm', value: d.hoiTam, color: '#6b21a8' },
-    { label: 'Kháng Hội Tâm', value: d.khangHoiTam, color: '#6b21a8' },
-    { label: 'Phòng Ngự', value: d.phongNgu, color: '#854d0e' },
-    { label: 'Khí Huyết tối đa', value: d.khiHuyet, color: '#15803d' },
-    { label: 'Hồi Khí Huyết', value: d.hoiMau, color: '#15803d' },
-  ].filter(item => item.value > 0);
-}
-
-let _rowUid = 10;
 
 const fadeUp = {
   hidden: { opacity: 0, y: 10 },
@@ -248,7 +249,10 @@ const fadeUp = {
   }),
 };
 
-export default function QuyDoiChiSo() {
+// ── Tab 1: Quy Đổi Cơ Bản ────────────────────────────────────────────────────
+let _rowUid = 10;
+
+function BasicConverterTab() {
   const [sideA, setSideA] = useState<StatRow[]>([{ id: 1, key: 'khi_hai', value: 45 }]);
   const [sideB, setSideB] = useState<StatRow[]>([{ id: 2, key: 'than_phap', value: 45 }]);
 
@@ -287,234 +291,1044 @@ export default function QuyDoiChiSo() {
   ].filter(item => item.a > 0 || item.b > 0);
 
   return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] gap-4 items-start">
+        {(['A', 'B'] as const).map((side, sideIdx) => {
+          const rows = side === 'A' ? sideA : sideB;
+          const derived = side === 'A' ? derivedA : derivedB;
+          const badges = derivedToBadges(derived);
+          const accent = side === 'A' ? '#dc2626' : '#1e40af';
+          const accentBg = side === 'A' ? 'rgba(239,68,68,0.10)' : 'rgba(59,130,246,0.10)';
+
+          const card = (
+            <motion.div
+              key={`card-${side}`}
+              layout
+              className="rounded-2xl border p-5 space-y-4 shadow-sm"
+              style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span
+                    className="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-black"
+                    style={{ backgroundColor: accentBg, color: accent }}
+                  >
+                    {side}
+                  </span>
+                  <span className="font-bold text-sm" style={{ color: 'var(--text-1)' }}>
+                    Phương án {side}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => addRow(side)}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border transition-colors"
+                  style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: accent }}
+                >
+                  <Plus size={12} /> Thêm dòng
+                </button>
+              </div>
+
+              <div className="space-y-2.5">
+                <AnimatePresence initial={false}>
+                  {rows.map(row => (
+                    <motion.div
+                      key={row.id}
+                      initial={{ opacity: 0, y: -4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.16 }}
+                      className="flex items-center gap-2"
+                    >
+                      <StatSelect value={row.key} onChange={key => updateRow(side, row.id, { key })} />
+                      <input
+                        type="number"
+                        value={row.value}
+                        onChange={e => updateRow(side, row.id, { value: Number(e.target.value) })}
+                        className="w-24 px-3 py-2 rounded-xl text-sm font-bold text-right border outline-none"
+                        style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: accent }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeRow(side, row.id)}
+                        disabled={rows.length <= 1}
+                        title="Xóa dòng"
+                        className="p-2 rounded-lg cursor-pointer disabled:opacity-25 disabled:cursor-default transition-colors"
+                        style={{ color: 'var(--text-3)' }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+              </div>
+
+              <div
+                className="rounded-xl p-3.5 border space-y-2"
+                style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)' }}
+              >
+                <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-3)' }}>
+                  Chỉ số nhận được sau quy đổi
+                </div>
+                {badges.length === 0 ? (
+                  <div className="text-xs" style={{ color: 'var(--text-3)' }}>Nhập số điểm để xem kết quả quy đổi.</div>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {badges.map(b => (
+                      <span
+                        key={b.label}
+                        className="text-xs font-bold px-2.5 py-1 rounded-lg border"
+                        style={{
+                          backgroundColor: 'var(--bg-card)',
+                          borderColor: 'var(--border)',
+                          color: b.color,
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        +{fmtNum(b.value)} {b.label}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          );
+
+          if (sideIdx === 0) {
+            return [
+              card,
+              <div key="swap" className="flex justify-center lg:pt-16">
+                <motion.button
+                  type="button"
+                  whileHover={{ rotate: 180, scale: 1.1 }}
+                  whileTap={{ scale: 0.9 }}
+                  transition={{ duration: 0.25 }}
+                  onClick={swapSides}
+                  title="Đổi chỗ Phương án A và B"
+                  className="w-10 h-10 rounded-full flex items-center justify-center cursor-pointer border shadow-sm"
+                  style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-strong)', color: '#dc2626' }}
+                >
+                  <ArrowLeftRight size={16} />
+                </motion.button>
+              </div>,
+            ];
+          }
+          return card;
+        })}
+      </div>
+
+      {summaryRows.length > 0 && (
+        <div
+          className="rounded-2xl border overflow-hidden shadow-sm"
+          style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+        >
+          <div className="px-5 py-3 border-b flex items-center gap-2" style={{ borderColor: 'var(--border)' }}>
+            <Swords size={15} style={{ color: '#dc2626' }} />
+            <span className="text-xs font-black uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>
+              Chi tiết so sánh sau quy đổi
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr style={{ backgroundColor: 'var(--bg-sunken)', color: 'var(--text-2)' }}>
+                  <th className="text-left px-5 py-2.5 font-bold">Chỉ số nhận được</th>
+                  <th className="text-right px-5 py-2.5 font-bold" style={{ color: '#dc2626' }}>Phương án A</th>
+                  <th className="text-right px-5 py-2.5 font-bold" style={{ color: '#1e40af' }}>Phương án B</th>
+                </tr>
+              </thead>
+              <tbody>
+                {summaryRows.map(r => (
+                  <tr key={r.label} className="border-t" style={{ borderColor: 'var(--border)' }}>
+                    <td className="px-5 py-2.5 font-medium" style={{ color: 'var(--text-1)' }}>{r.label}</td>
+                    <td className="px-5 py-2.5 text-right font-bold" style={{ color: '#dc2626', fontVariantNumeric: 'tabular-nums' }}>
+                      {fmtNum(r.a)}
+                    </td>
+                    <td className="px-5 py-2.5 text-right font-bold" style={{ color: '#1e40af', fontVariantNumeric: 'tabular-nums' }}>
+                      {fmtNum(r.b)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Danh sách phó bản / boss mục tiêu (lấy từ nshm/js/main-WTF6WA6Z.js)
+const BOSS_PRESETS = [
+  {
+    id: 'ky-mong-nguyet-kien-linh-anh-hung',
+    name: 'Kỳ Mộng Nguyệt Kiến Lĩnh - Anh Hùng',
+    zh: '祈梦月见岭 - 英雄',
+    defense: 8815,
+    resist: 1727,
+    critResist: 3085,
+  },
+];
+
+// ── Custom Styled Boss / Dungeon Dropdown ────────────────────────────────────
+function BossSelect({
+  value,
+  isCustom,
+  onSelect,
+}: {
+  value: string;
+  isCustom: boolean;
+  onSelect: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const current = BOSS_PRESETS.find(b => b.id === value) ?? BOSS_PRESETS[0];
+
+  useEffect(() => {
+    if (!open) return;
+    const onOutside = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onOutside);
+    document.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('keydown', onEsc);
+    };
+  }, [open]);
+
+  return (
+    <div ref={ref} className="relative">
+      <div className="text-[11px] font-semibold mb-1" style={{ color: 'var(--text-2)' }}>
+        Phó bản / Boss mục tiêu
+      </div>
+      <button
+        type="button"
+        onClick={() => setOpen(v => !v)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-sm font-medium border cursor-pointer transition-colors"
+        style={{
+          backgroundColor: 'var(--bg-sunken)',
+          borderColor: open ? '#1e40af' : 'var(--border)',
+          color: 'var(--text-1)',
+        }}
+      >
+        <span className="truncate">
+          {isCustom ? (
+            <span style={{ color: '#b45309', fontWeight: 700 }}>Tùy chỉnh</span>
+          ) : (
+            <>
+              <span className="font-bold">{current.name}</span>{' '}
+              <span style={{ color: 'var(--text-3)', fontWeight: 500 }}>({current.zh})</span>
+            </>
+          )}
+        </span>
+        <motion.span
+          animate={{ rotate: open ? 180 : 0 }}
+          transition={{ duration: 0.18 }}
+          className="shrink-0 flex"
+          style={{ color: 'var(--text-3)' }}
+        >
+          <ChevronDown size={15} />
+        </motion.span>
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            role="listbox"
+            initial={{ opacity: 0, y: -4, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.97 }}
+            transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+            className="absolute left-0 right-0 z-50 mt-1.5 rounded-xl border p-1.5 shadow-lg max-h-60 overflow-y-auto custom-scrollbar"
+            style={{
+              backgroundColor: 'var(--bg-card)',
+              borderColor: 'var(--border)',
+              boxShadow: '0 12px 28px rgba(0,0,0,0.12)',
+            }}
+          >
+            {BOSS_PRESETS.map(boss => {
+              const active = !isCustom && boss.id === value;
+              return (
+                <button
+                  key={boss.id}
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  onClick={() => {
+                    onSelect(boss.id);
+                    setOpen(false);
+                  }}
+                  className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-sm cursor-pointer transition-colors text-left"
+                  style={{
+                    backgroundColor: active ? 'rgba(59,130,246,0.10)' : 'transparent',
+                    color: active ? '#1e40af' : 'var(--text-1)',
+                    fontWeight: active ? 700 : 500,
+                  }}
+                  onMouseEnter={e => { if (!active) e.currentTarget.style.backgroundColor = 'var(--bg-hover)'; }}
+                  onMouseLeave={e => { if (!active) e.currentTarget.style.backgroundColor = 'transparent'; }}
+                >
+                  <span className="truncate">
+                    {boss.name}{' '}
+                    <span style={{ opacity: 0.65, fontWeight: 500 }}>({boss.zh})</span>
+                  </span>
+                  {active && <Check size={14} style={{ color: '#1e40af', flexShrink: 0 }} />}
+                </button>
+              );
+            })}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+// ── Tab 2: Tính Sát Thương PVE (from nshm PVE engine) ────────────────────────
+const DEFAULT_PVE = {
+  level: 89,
+  attack: 5476,
+  ignoreDefense: 5296,
+  criticalStrike: 4200,
+  criticalStrikeRatePct: 0,
+  criticalStrikeHarmPct: 158,
+  leaderRestrained: 1800,
+  leaderRestrainedPct: 0,
+  skillEnhancement: 0,
+  ignoreDefenseObjPct: 0,
+  bonusDmgPct: 0,
+  attackSpeedPct: 0,
+  // Boss mẫu (祈梦月见岭 - 英雄)
+  bossDefense: 8815,
+  bossResist: 1727,
+  bossCritResist: 3085,
+};
+
+function PveCalculatorTab() {
+  const [p, setP] = useState(DEFAULT_PVE);
+  const [selectedBossId, setSelectedBossId] = useState(BOSS_PRESETS[0].id);
+  const set = <K extends keyof typeof DEFAULT_PVE>(k: K, v: number) =>
+    setP(prev => ({ ...prev, [k]: v }));
+
+  const activeBoss = BOSS_PRESETS.find(b => b.id === selectedBossId);
+  const isCustomBoss =
+    !activeBoss ||
+    p.bossDefense !== activeBoss.defense ||
+    p.bossResist !== activeBoss.resist ||
+    p.bossCritResist !== activeBoss.critResist;
+
+  const result = useMemo(() => {
+    const gradeCoeff = 8 * (p.level - 75) - 2;
+    const realDef = p.bossDefense * (1 - p.ignoreDefenseObjPct / 100);
+    const remainDef = Math.max(0, realDef - p.ignoreDefense);
+    const defenseReduction = Math.min(0.8, remainDef / (remainDef + PVE_DEF_COEFF));
+    const defensePenetrateRate = 1 - defenseReduction;
+
+    const critRate = clamp(
+      1 / (1 + Math.exp(1 - (p.criticalStrike - p.bossCritResist) / PVE_CRIT_COEFF)) +
+        p.criticalStrikeRatePct / 100,
+      0.05,
+      1
+    );
+
+    const baseAttackDamage =
+      (gradeCoeff + p.attack + p.leaderRestrained + p.skillEnhancement - p.bossResist) *
+      defensePenetrateRate;
+
+    const critMultiplier = 1 + critRate * (p.criticalStrikeHarmPct / 100 - 1);
+    const finalDamage =
+      Math.max(0, baseAttackDamage) *
+      critMultiplier *
+      (1 + p.leaderRestrainedPct / 100) *
+      (1 + p.bonusDmgPct / 100) *
+      (1 + (p.attackSpeedPct / 100) * 0.5);
+
+    return {
+      gradeCoeff,
+      realDef,
+      remainDef,
+      defenseReduction,
+      defensePenetrateRate,
+      critRate,
+      baseAttackDamage,
+      critMultiplier,
+      finalDamage,
+    };
+  }, [p]);
+
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Nhân vật */}
+        <div
+          className="rounded-2xl border p-5 space-y-4 shadow-sm"
+          style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Flame size={15} style={{ color: '#dc2626' }} />
+              <span className="text-xs font-black uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>
+                Chỉ số nhân vật (PVE)
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setP(DEFAULT_PVE)}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer border"
+              style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
+            >
+              <RotateCcw size={11} /> Mặc định
+            </button>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <NumField label="Cấp độ" value={p.level} onChange={v => set('level', v)} />
+            <NumField label="Tấn Công" value={p.attack} onChange={v => set('attack', v)} accent="#dc2626" />
+            <NumField label="Phá Phòng" value={p.ignoreDefense} onChange={v => set('ignoreDefense', v)} accent="#1e40af" />
+            <NumField label="Hội Tâm" value={p.criticalStrike} onChange={v => set('criticalStrike', v)} accent="#6b21a8" />
+            <NumField label="Tỷ lệ Hội Tâm thêm" value={p.criticalStrikeRatePct} onChange={v => set('criticalStrikeRatePct', v)} suffix="%" />
+            <NumField label="Sát Thương Hội Tâm" value={p.criticalStrikeHarmPct} onChange={v => set('criticalStrikeHarmPct', v)} suffix="%" />
+            <NumField label="Khắc Chế Thủ Lĩnh" value={p.leaderRestrained} onChange={v => set('leaderRestrained', v)} />
+            <NumField label="Khắc Chế Thủ Lĩnh %" value={p.leaderRestrainedPct} onChange={v => set('leaderRestrainedPct', v)} suffix="%" />
+            <NumField label="Tăng Cường Kỹ Năng" value={p.skillEnhancement} onChange={v => set('skillEnhancement', v)} />
+            <NumField label="Bỏ Qua Phòng Ngự %" value={p.ignoreDefenseObjPct} onChange={v => set('ignoreDefenseObjPct', v)} suffix="%" />
+            <NumField label="Tăng Sát Thương %" value={p.bonusDmgPct} onChange={v => set('bonusDmgPct', v)} suffix="%" />
+            <NumField label="Tốc Đánh %" value={p.attackSpeedPct} onChange={v => set('attackSpeedPct', v)} suffix="%" />
+          </div>
+        </div>
+
+        {/* Mục tiêu Boss */}
+        <div
+          className="rounded-2xl border p-5 space-y-4 shadow-sm flex flex-col justify-between"
+          style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+        >
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <Shield size={15} style={{ color: '#1e40af' }} />
+              <span className="text-xs font-black uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>
+                Chỉ số Boss mục tiêu
+              </span>
+            </div>
+
+            <BossSelect
+              value={selectedBossId}
+              isCustom={isCustomBoss}
+              onSelect={id => {
+                const boss = BOSS_PRESETS.find(b => b.id === id);
+                if (!boss) return;
+                setSelectedBossId(boss.id);
+                setP(prev => ({
+                  ...prev,
+                  bossDefense: boss.defense,
+                  bossResist: boss.resist,
+                  bossCritResist: boss.critResist,
+                }));
+              }}
+            />
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <NumField label="Phòng Ngự Boss" value={p.bossDefense} onChange={v => set('bossDefense', v)} accent="#1e40af" />
+              <NumField label="Chống Đỡ / Kháng" value={p.bossResist} onChange={v => set('bossResist', v)} />
+              <NumField label="Kháng Hội Tâm" value={p.bossCritResist} onChange={v => set('bossCritResist', v)} />
+            </div>
+          </div>
+
+          {/* Live Results */}
+          <div
+            className="rounded-xl p-4 border space-y-3 mt-4"
+            style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)' }}
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xs font-black uppercase tracking-wider" style={{ color: 'var(--text-3)' }}>
+                Sát thương kỳ vọng PVE
+              </span>
+              <span className="text-2xl font-extrabold" style={{ color: '#dc2626', fontVariantNumeric: 'tabular-nums' }}>
+                {fmtNum(result.finalDamage, 1)}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {[
+                { label: 'Xuyên thủ', val: fmtPct(result.defensePenetrateRate), color: '#1e40af' },
+                { label: 'Tỷ lệ Hội Tâm', val: fmtPct(result.critRate), color: '#6b21a8' },
+                { label: 'Hệ số Bạo kích', val: `×${result.critMultiplier.toFixed(3)}`, color: '#b45309' },
+                { label: 'Hệ số cấp', val: fmtNum(result.gradeCoeff, 0), color: '#15803d' },
+              ].map(m => (
+                <div
+                  key={m.label}
+                  className="rounded-lg p-2 border text-center"
+                  style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+                >
+                  <div className="text-[10px] font-semibold" style={{ color: 'var(--text-3)' }}>{m.label}</div>
+                  <div className="text-sm font-extrabold mt-0.5" style={{ color: m.color, fontVariantNumeric: 'tabular-nums' }}>
+                    {m.val}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Formula Reference Card */}
+      <div
+        className="rounded-2xl border p-5 space-y-2.5 shadow-sm text-xs leading-relaxed"
+        style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
+      >
+        <p className="font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-3)' }}>
+          Công thức PVE áp dụng
+        </p>
+        <div>• <strong>Hệ số cấp</strong> = <code>8 × (Cấp − 75) − 2</code></div>
+        <div>• <strong>Phòng Ngự còn lại</strong> = <code>max(0, Phòng Ngự Boss × (1 − % Bỏ Qua) − Phá Phòng)</code> <em>(nếu âm thì tính là 0)</em></div>
+        <div>• <strong>Tỷ lệ Xuyên Thủ</strong> = <code>1 − min(0.8, Phòng Ngự còn lại / (Phòng Ngự còn lại + 1.5 × 72^1.8))</code> <em>(giảm sát thương tối đa 80%)</em></div>
+        <div>• <strong>Tỷ lệ Hội Tâm</strong> = <code>Giới hạn 5%–100% của [1 / (1 + e^(1 − (Hội Tâm − Kháng Hội Tâm) / (0.6 × 72^1.8))) + % Hội Tâm thêm]</code></div>
+        <div>• <strong>Sát thương cơ bản</strong> = <code>(Hệ số cấp + Tấn Công + Khắc Chế Thủ Lĩnh + Tăng Cường Kỹ Năng − Kháng Boss) × Tỷ lệ Xuyên Thủ</code></div>
+        <div>• <strong>Sát thương kỳ vọng</strong> = <code>Sát thương cơ bản × (1 + Tỷ lệ Hội Tâm × (Sát Thương Hội Tâm − 1)) × (1 + % Khắc Chế) × (1 + % Tăng Sát Thương) × (1 + % Tốc Đánh × 0.5)</code></div>
+      </div>
+    </div>
+  );
+}
+
+// ── Tab 3: Tính Sát Thương PVP (from nshm PVP engine) ────────────────────────
+const DEFAULT_PVP = {
+  level: 89,
+  attack: 5800,
+  ignoreDefense: 4600,
+  criticalStrike: 3800,
+  criticalStrikeRatePct: 0,
+  criticalStrikeHarmPct: 165,
+  schoolRestrained: 1200,
+  schoolRestrainedPct: 12,
+  skillEnhancement: 0,
+  ignoreDefenseObjPct: 0,
+  skillMagnificationPct: 100,
+  skillBlockRatioPct: 50,
+  // Đối thủ PVP
+  targetDefense: 6200,
+  targetCritResist: 2500,
+  targetCritDmgResistPct: 0,
+  targetSchoolResist: 900,
+  targetSchoolResistPct: 8,
+  targetSkillDmgReducePct: 0,
+  targetHealth: 180000,
+};
+
+function PvpCalculatorTab() {
+  const [p, setP] = useState(DEFAULT_PVP);
+  const set = <K extends keyof typeof DEFAULT_PVP>(k: K, v: number) =>
+    setP(prev => ({ ...prev, [k]: v }));
+
+  const result = useMemo(() => {
+    const gradeCoeff = 8 * (p.level - 75) - 2;
+    const realDef = p.targetDefense * (1 - p.ignoreDefenseObjPct / 100);
+    const remainDef = Math.max(0, realDef - p.ignoreDefense);
+    const defenseReduction = Math.min(0.8, remainDef / (remainDef + PVP_DEF_COEFF));
+    const defensePenetrateRate = 1 - defenseReduction;
+
+    const critRate = clamp(
+      1 / (1 + Math.exp(1 - (p.criticalStrike - p.targetCritResist) / PVP_CRIT_COEFF)) +
+        p.criticalStrikeRatePct / 100,
+      0.05,
+      1
+    );
+
+    const schoolPct = clamp((p.schoolRestrainedPct - p.targetSchoolResistPct) / 100, -0.35, 0.30);
+    const effectiveCritMult = Math.max(
+      (p.criticalStrikeHarmPct - p.targetCritDmgResistPct) / 100,
+      1.35
+    );
+    const dmgReduce = Math.max(0, p.targetSkillDmgReducePct / 100);
+
+    const attackDamage =
+      (gradeCoeff + p.attack + p.schoolRestrained - p.targetSchoolResist + p.skillEnhancement) *
+      defensePenetrateRate;
+
+    const d = Math.max(0, attackDamage) * (1 + schoolPct) * (1 - dmgReduce);
+    const expectation = d * (1 + critRate * (effectiveCritMult - 1));
+    const normalHit = d * (p.skillMagnificationPct / 100) * 0.5;
+    const blockHit = normalHit * (1 - p.skillBlockRatioPct / 100);
+    const critHit = normalHit * ((p.criticalStrikeHarmPct - p.targetCritDmgResistPct) / 100);
+    const survivability = expectation > 0 ? p.targetHealth / (expectation * 0.5) : 0;
+
+    return {
+      gradeCoeff,
+      defensePenetrateRate,
+      critRate,
+      schoolPct,
+      effectiveCritMult,
+      expectation,
+      blockHit,
+      normalHit,
+      critHit,
+      survivability,
+    };
+  }, [p]);
+
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Bên công */}
+        <div
+          className="rounded-2xl border p-5 space-y-4 shadow-sm"
+          style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Swords size={15} style={{ color: '#dc2626' }} />
+              <span className="text-xs font-black uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>
+                Chỉ số bên tấn công (PVP)
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setP(DEFAULT_PVP)}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer border"
+              style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
+            >
+              <RotateCcw size={11} /> Mặc định
+            </button>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <NumField label="Cấp độ" value={p.level} onChange={v => set('level', v)} />
+            <NumField label="Tấn Công" value={p.attack} onChange={v => set('attack', v)} accent="#dc2626" />
+            <NumField label="Phá Phòng" value={p.ignoreDefense} onChange={v => set('ignoreDefense', v)} accent="#1e40af" />
+            <NumField label="Hội Tâm" value={p.criticalStrike} onChange={v => set('criticalStrike', v)} accent="#6b21a8" />
+            <NumField label="Tỷ lệ Hội Tâm thêm" value={p.criticalStrikeRatePct} onChange={v => set('criticalStrikeRatePct', v)} suffix="%" />
+            <NumField label="Sát Thương Hội Tâm" value={p.criticalStrikeHarmPct} onChange={v => set('criticalStrikeHarmPct', v)} suffix="%" />
+            <NumField label="Khắc Chế Lưu Phái" value={p.schoolRestrained} onChange={v => set('schoolRestrained', v)} />
+            <NumField label="Khắc Chế Lưu Phái %" value={p.schoolRestrainedPct} onChange={v => set('schoolRestrainedPct', v)} suffix="%" />
+            <NumField label="Bỏ Qua Phòng Ngự %" value={p.ignoreDefenseObjPct} onChange={v => set('ignoreDefenseObjPct', v)} suffix="%" />
+            <NumField label="Hệ số kỹ năng %" value={p.skillMagnificationPct} onChange={v => set('skillMagnificationPct', v)} suffix="%" />
+            <NumField label="Tỷ lệ Đỡ kỹ năng %" value={p.skillBlockRatioPct} onChange={v => set('skillBlockRatioPct', v)} suffix="%" />
+          </div>
+        </div>
+
+        {/* Bên thủ */}
+        <div
+          className="rounded-2xl border p-5 space-y-4 shadow-sm"
+          style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+        >
+          <div className="flex items-center gap-2">
+            <Shield size={15} style={{ color: '#1e40af' }} />
+            <span className="text-xs font-black uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>
+              Chỉ số đối thủ (PVP)
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <NumField label="Phòng Ngự địch" value={p.targetDefense} onChange={v => set('targetDefense', v)} accent="#1e40af" />
+            <NumField label="Kháng Hội Tâm địch" value={p.targetCritResist} onChange={v => set('targetCritResist', v)} />
+            <NumField label="Kháng ST Hội Tâm %" value={p.targetCritDmgResistPct} onChange={v => set('targetCritDmgResistPct', v)} suffix="%" />
+            <NumField label="Chống Đỡ Lưu Phái" value={p.targetSchoolResist} onChange={v => set('targetSchoolResist', v)} />
+            <NumField label="Chống Đỡ Lưu Phái %" value={p.targetSchoolResistPct} onChange={v => set('targetSchoolResistPct', v)} suffix="%" />
+            <NumField label="Giảm ST Kỹ Năng %" value={p.targetSkillDmgReducePct} onChange={v => set('targetSkillDmgReducePct', v)} suffix="%" />
+            <NumField label="Khí Huyết địch" value={p.targetHealth} onChange={v => set('targetHealth', v)} accent="#15803d" />
+          </div>
+
+          {/* 3-tier hit damage + expectation */}
+          <div
+            className="rounded-xl p-4 border space-y-3"
+            style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)' }}
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xs font-black uppercase tracking-wider" style={{ color: 'var(--text-3)' }}>
+                Sát thương kỳ vọng PVP
+              </span>
+              <span className="text-2xl font-extrabold" style={{ color: '#dc2626', fontVariantNumeric: 'tabular-nums' }}>
+                {fmtNum(result.expectation, 1)}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { label: 'Đòn bị Đỡ', val: fmtNum(result.blockHit, 0), color: '#64748b' },
+                { label: 'Đòn thường', val: fmtNum(result.normalHit, 0), color: '#1e40af' },
+                { label: 'Đòn Bạo kích', val: fmtNum(result.critHit, 0), color: '#dc2626' },
+              ].map(m => (
+                <div
+                  key={m.label}
+                  className="rounded-lg p-2.5 border text-center"
+                  style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+                >
+                  <div className="text-[10px] font-semibold" style={{ color: 'var(--text-3)' }}>{m.label}</div>
+                  <div className="text-base font-extrabold mt-0.5" style={{ color: m.color, fontVariantNumeric: 'tabular-nums' }}>
+                    {m.val}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold" style={{ color: 'var(--text-2)' }}>
+              <span>Xuyên thủ: <strong style={{ color: '#1e40af' }}>{fmtPct(result.defensePenetrateRate)}</strong></span>
+              <span>Tỷ lệ HT: <strong style={{ color: '#6b21a8' }}>{fmtPct(result.critRate)}</strong></span>
+              <span>Khắc chế ròng: <strong style={{ color: '#b45309' }}>{fmtPct(result.schoolPct)}</strong></span>
+              <span>Điểm sinh tồn địch: <strong style={{ color: '#15803d' }}>{fmtNum(result.survivability, 1)}</strong></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Formula Reference Card */}
+      <div
+        className="rounded-2xl border p-5 space-y-2.5 shadow-sm text-xs leading-relaxed"
+        style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
+      >
+        <p className="font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-3)' }}>
+          Công thức PVP áp dụng
+        </p>
+        <div>• <strong>Tỷ lệ Xuyên Thủ PVP</strong> = <code>1 − min(0.8, Phòng Ngự còn lại / (Phòng Ngự còn lại + 1.5 × 66^1.8))</code> <em>(giảm sát thương tối đa 80%)</em></div>
+        <div>• <strong>Tỷ lệ Hội Tâm PVP</strong> = <code>Giới hạn 5%–100% của [1 / (1 + e^(1 − (Hội Tâm − Kháng Hội Tâm) / (0.6 × 66^1.8))) + % Hội Tâm thêm]</code></div>
+        <div>• <strong>% Khắc chế lưu phái ròng</strong> = <code>Giới hạn −35% đến +30% của (% Khắc chế lưu phái − % Chống đỡ lưu phái)</code></div>
+        <div>• <strong>Hệ số Sát Thương Hội Tâm hiệu dụng</strong> = <code>max(Sát Thương Hội Tâm − Kháng Sát Thương Hội Tâm, 135%)</code> <em>(sàn tối thiểu 135%)</em></div>
+        <div>• <strong>3 mức sát thương kỹ năng</strong> (gọi <em>D</em> là sát thương sau xuyên thủ, khắc chế và giảm sát thương địch): Đòn thường = <code>D × (Hệ số kỹ năng / 100) × 0.5</code>; Đòn bị Đỡ = <code>Đòn thường × (1 − % Tỷ lệ đỡ)</code>; Đòn Bạo kích = <code>Đòn thường × (Sát Thương Hội Tâm − Kháng Sát Thương Hội Tâm)</code></div>
+      </div>
+    </div>
+  );
+}
+
+// ── Hover / Tap Tooltip Helper for plain-Vietnamese explanations ─────────────
+function HelpTooltip({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <span
+      className="relative inline-flex items-center"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        onClick={() => setOpen(v => !v)}
+        aria-label="Giải thích công thức"
+        className="inline-flex items-center justify-center rounded-full cursor-pointer transition-opacity hover:opacity-100 opacity-65"
+        style={{ color: 'var(--text-2)' }}
+      >
+        <HelpCircle size={13} />
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.span
+            initial={{ opacity: 0, y: 4, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 4, scale: 0.96 }}
+            transition={{ duration: 0.14 }}
+            className="absolute right-0 bottom-full mb-2 z-50 w-64 rounded-xl border p-2.5 text-[11px] font-normal leading-relaxed shadow-lg pointer-events-none"
+            style={{
+              backgroundColor: 'var(--bg-card)',
+              borderColor: 'var(--border-strong)',
+              color: 'var(--text-1)',
+              boxShadow: '0 10px 26px rgba(0,0,0,0.14)',
+            }}
+          >
+            {text}
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </span>
+  );
+}
+
+// ── Tab 4: Tổng Hợp Tất Cả Công Thức ─────────────────────────────────────────
+const FORMULA_SECTIONS: Array<{
+  title: string;
+  color: string;
+  bg: string;
+  border: string;
+  items: Array<{ name: string; formula: string; note?: string; tooltip?: string }>;
+}> = [
+  {
+    title: '1. Quy Đổi 5 Thuộc Tính Cơ Bản',
+    color: '#b91c1c',
+    bg: 'rgba(239,68,68,0.06)',
+    border: 'rgba(239,68,68,0.22)',
+    items: [
+      { name: 'Sức Mạnh / Khí Hải', formula: '1 điểm = +2.5 Tấn Công, +1 Phá Phòng' },
+      { name: 'Căn Cốt', formula: '1 điểm = +115 Khí Huyết tối đa, +1.0 Tấn Công, +0.25 Hồi Khí Huyết', note: 'Trong bản PVP cũ của trang nguồn dùng +70 Khí Huyết / điểm.' },
+      { name: 'Thân Pháp', formula: '1 điểm = +6 Hội Tâm, +2 Kháng Hội Tâm' },
+      { name: 'Sức Bền', formula: '1 điểm = +2.75 Phòng Ngự, +1.0 Tấn Công' },
+      {
+        name: 'Tấn Công cuối (khi có buff %)',
+        formula: '(Tấn Công gốc / (1 + % tĩnh) + Tấn Công thêm) × (1 + % tĩnh + % thêm)',
+        note: '% tĩnh là % sẵn có trên trang bị/bảng thuộc tính; % thêm là % tăng từ buff hoặc kỹ năng mới.',
+        tooltip: 'Game cộng các nguồn % Tấn Công theo kiểu cộng dồn chứ không nhân chồng lên nhau, nên khi tính toán phải tách phần % có sẵn ra trước rồi mới cộng thêm.',
+      },
+      {
+        name: 'Hội Tâm cuối (khi có buff %)',
+        formula: '(Hội Tâm gốc / (1 + % tĩnh) + Hội Tâm thêm) × (1 + % tĩnh + % thêm)',
+        note: 'Cách tách % tĩnh và % thêm giống Tấn Công cuối.',
+      },
+      { name: 'Phá Phòng cuối (khi có buff %)', formula: '(Phá Phòng gốc + Phá Phòng thêm) × (1 + % Phá Phòng thêm)' },
+      { name: 'Trung bình dao động Công (Min / Max)', formula: 'Công nhỏ nhất × 0.5 + Công lớn nhất × 0.5' },
+    ],
+  },
+  {
+    title: '2. Hệ Số Cấp Độ & Phòng Ngự Mục Tiêu',
+    color: '#1e40af',
+    bg: 'rgba(59,130,246,0.06)',
+    border: 'rgba(59,130,246,0.22)',
+    items: [
+      { name: 'Hệ số cấp độ', formula: '8 × (Cấp − 75) − 2', note: 'Ví dụ: Cấp 89 cho hệ số 110 (được cộng thẳng vào sát thương gốc trước khi xuyên thủ).' },
+      { name: 'Hệ số Phòng Ngự (PVE)', formula: '1.5 × 72^1.8 ≈ 3,310.7', tooltip: 'Hằng số của game dùng để quy đổi điểm Phòng Ngự còn lại thành % giảm sát thương trong phó bản (PVE).' },
+      { name: 'Hệ số Phòng Ngự (PVP)', formula: '1.5 × 66^1.8 ≈ 2,828.2', tooltip: 'Hằng số của game dùng để quy đổi điểm Phòng Ngự còn lại thành % giảm sát thương khi đánh nhau giữa người chơi (PVP).' },
+      { name: 'Hệ số Kháng Hội Tâm (PVE)', formula: '0.6 × 72^1.8 ≈ 1,324.3' },
+      { name: 'Hệ số Kháng Hội Tâm (PVP)', formula: '0.6 × 66^1.8 ≈ 1,131.3' },
+      { name: 'Phòng Ngự thực tế của mục tiêu', formula: 'Phòng Ngự mục tiêu × (1 − % Bỏ qua phòng ngự)' },
+      { name: 'Phòng Ngự còn lại sau Phá Phòng', formula: 'max(0, Phòng Ngự thực tế − Phá Phòng)', note: 'Nếu Phá Phòng cao hơn Phòng Ngự thực tế thì kết quả chỉ tính bằng 0 (không âm).' },
+      {
+        name: 'Tỷ lệ Xuyên Thủ',
+        formula: '1 − min(0.8, Phòng Ngự còn lại / (Phòng Ngự còn lại + Hệ số Phòng Ngự))',
+        note: 'Mức giảm sát thương nhờ Phòng Ngự tối đa là 80%, nên Tỷ lệ Xuyên Thủ tối thiểu luôn là 20%.',
+      },
+    ],
+  },
+  {
+    title: '3. Tỷ Lệ Hội Tâm (Bạo Kích)',
+    color: '#6b21a8',
+    bg: 'rgba(168,85,247,0.06)',
+    border: 'rgba(168,85,247,0.22)',
+    items: [
+      {
+        name: 'Tỷ lệ Hội Tâm thực tế',
+        formula: 'Giới hạn 5%–100% của [1 / (1 + e^(1 − (Hội Tâm − Kháng Hội Tâm) / Hệ số Kháng Hội Tâm)) + % Hội Tâm thêm]',
+        note: 'Trong đó e ≈ 2.71828 là hằng số toán học (hàm mũ exp). Tỷ lệ ra bạo kích luôn bị kẹp trong khoảng từ 5% đến 100%.',
+        tooltip: 'Đây là đường cong chữ S (sigmoid): khi Hội Tâm càng cao hơn Kháng Hội Tâm của địch thì tỷ lệ bạo kích tăng nhanh rồi chậm dần về sát 100%.',
+      },
+      {
+        name: 'Hệ số Bạo kích kỳ vọng',
+        formula: '1 + Tỷ lệ Hội Tâm × (Sát Thương Hội Tâm − 1)',
+        note: 'Ví dụ: 50% Hội Tâm và 158% (1.58) ST Hội Tâm → 1 + 0.5 × 0.58 = ×1.29 sát thương trung bình.',
+      },
+      {
+        name: 'Sát Thương Hội Tâm hiệu dụng (PVP)',
+        formula: 'max(Sát Thương Hội Tâm − Kháng Sát Thương Hội Tâm địch, 135%)',
+        note: 'Dù địch kháng cao đến đâu thì bạo kích trong PVP vẫn luôn đạt ít nhất 135%.',
+      },
+    ],
+  },
+  {
+    title: '4. Sát Thương PVE (Phó Bản)',
+    color: '#15803d',
+    bg: 'rgba(34,197,94,0.06)',
+    border: 'rgba(34,197,94,0.22)',
+    items: [
+      {
+        name: 'Sát thương cơ bản PVE',
+        formula: '(Hệ số cấp + Tấn Công + Khắc Chế Thủ Lĩnh + Tăng Cường Kỹ Năng − Kháng Boss) × Tỷ lệ Xuyên Thủ',
+      },
+      {
+        name: 'Sát thương kỳ vọng PVE',
+        formula: 'Sát thương cơ bản × Hệ số Bạo kích × Tích các khu (1 + % Tăng ST) × (1 + % Tốc Đánh × 0.5) × (1 + Tỷ trọng đặc biệt)',
+        note: 'Các khu nhân riêng biệt gồm: Tăng ST thường, Nội Công, Vô Vận, Trang Bị, Khác, Điều kiện 1 & 2, % Khắc chế thủ lĩnh, Khu kỹ năng cộng dồn, Địch dễ bị thương.',
+        tooltip: 'Mỗi khu nhân là một ngoặc riêng nên tăng đều nhiều khu thường hiệu quả hơn dồn hết vào 1 khu.',
+      },
+      {
+        name: 'Boss mẫu: Kỳ Mộng Nguyệt Kiến Lĩnh - Anh Hùng',
+        formula: 'Kháng: 1,727  |  Phòng Ngự: 8,815  |  Kháng Hội Tâm: 3,085',
+      },
+    ],
+  },
+  {
+    title: '5. Sát Thương & Sinh Tồn PVP',
+    color: '#854d0e',
+    bg: 'rgba(234,179,8,0.08)',
+    border: 'rgba(234,179,8,0.26)',
+    items: [
+      {
+        name: '% Khắc chế lưu phái ròng',
+        formula: 'Giới hạn trong khoảng [−35%, +30%] của (% Khắc chế lưu phái − % Chống đỡ lưu phái)',
+        note: 'Tức là chênh lệch khắc chế tối đa chỉ được cộng +30% hoặc trừ −35% sát thương.',
+      },
+      {
+        name: 'Sát thương cơ bản PVP',
+        formula: '(Hệ số cấp + Tấn Công + Khắc chế lưu phái − Chống đỡ lưu phái + Tăng Cường Kỹ Năng) × Tỷ lệ Xuyên Thủ',
+      },
+      {
+        name: 'Giảm sát thương kỹ năng thực tế',
+        formula: 'max(0, % Giảm ST kỹ năng của địch − % Bỏ qua giảm ST của mình)',
+        note: 'Không xuống dưới 0%.',
+      },
+      {
+        name: '3 mức sát thương kỹ năng',
+        formula: 'Thường = D × (Hệ số kỹ năng / 100) × 0.5  |  Đỡ = Thường × (1 − % Tỷ lệ đỡ)  |  Bạo kích = Thường × (ST Hội Tâm − Kháng ST Hội Tâm)',
+        note: 'Trong đó D là sát thương sau khi đã tính Xuyên Thủ, % Khắc chế lưu phái ròng và Giảm ST kỹ năng.',
+        tooltip: 'D là con số sát thương cơ sở trước khi nhân hệ số riêng của từng chiêu thức và xác suất bạo kích hay bị đỡ đòn.',
+      },
+      {
+        name: 'Điểm sinh tồn (Độ trâu)',
+        formula: 'Khí Huyết / (Sát thương kỳ vọng địch đánh vào × 0.5)',
+        note: 'Chỉ số càng cao thì nhân vật càng chịu đòn lâu hơn trong PVP.',
+      },
+    ],
+  },
+  {
+    title: '6. Hiệu Quả Thay Đổi & Công Thức Phụ Trợ',
+    color: '#334155',
+    bg: 'rgba(100,116,139,0.06)',
+    border: 'rgba(100,116,139,0.22)',
+    items: [
+      {
+        name: '% Lợi ích khi đổi trang bị / Nội Công',
+        formula: '(Giá trị mới / Giá trị cũ − 1) × 100%',
+        note: 'Ví dụ: sát thương tăng từ 1,000 lên 1,050 thì lợi ích là +5%.',
+      },
+      {
+        name: 'Tỷ trọng sát thương gốc (khi chưa có tăng cường)',
+        formula: '(Tỷ trọng hiện tại / 100) / (1 + (% Tăng cường / 100) × (1 − Tỷ trọng hiện tại / 100)) × 100%',
+        note: 'Tỷ trọng hiện tại = % đóng góp sát thương của nhóm kỹ năng đó sau khi đã buff (ví dụ: 40%). % Tăng cường = mức % buff đang cộng riêng cho nhóm kỹ năng đó (ví dụ: 20%).',
+        tooltip: 'Dùng để tính ngược lại xem trước khi đeo đồ/nội công tăng cường cho 1 nhóm kỹ năng, nhóm kỹ năng đó vốn chiếm bao nhiêu % tổng sát thương — giúp tránh tính trùng hiệu ứng.',
+      },
+      {
+        name: 'Độ phủ buff theo thời gian',
+        formula: 'Tổng số giây buff đang kích hoạt / Tổng thời gian giao tranh',
+        note: 'Ví dụ: đánh 60 giây, buff có hiệu lực tổng cộng 30 giây → độ phủ là 50%.',
+      },
+    ],
+  },
+];
+
+function AllFormulasTab() {
+  return (
+    <div className="space-y-4">
+      {/* Quick glossary for common symbols */}
+      <div
+        className="rounded-2xl border px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11.5px] shadow-sm"
+        style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
+      >
+        <span className="font-black uppercase tracking-wider text-[10px]" style={{ color: '#dc2626' }}>
+          Chú thích ký hiệu:
+        </span>
+        <span><strong>max(a, b)</strong>: lấy số lớn hơn</span>
+        <span><strong>min(a, b)</strong>: lấy số nhỏ hơn</span>
+        <span><strong>e ≈ 2.718</strong>: hằng số mũ (hàm exp)</span>
+        <span><strong>Giới hạn [a, b]</strong>: kẹp kết quả trong khoảng từ a đến b</span>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {FORMULA_SECTIONS.map((section, idx) => (
+          <motion.div
+            key={section.title}
+            variants={fadeUp}
+            initial="hidden"
+            animate="visible"
+            custom={idx}
+            className="rounded-2xl border p-5 space-y-3 shadow-sm"
+            style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+          >
+            <div className="flex items-center gap-2">
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0"
+                style={{ backgroundColor: section.color }}
+              />
+              <h3 className="text-xs font-black uppercase tracking-wider" style={{ color: section.color }}>
+                {section.title}
+              </h3>
+            </div>
+
+            <div className="space-y-2.5">
+              {section.items.map(item => (
+                <div
+                  key={item.name}
+                  className="rounded-xl p-3 border space-y-1"
+                  style={{ backgroundColor: section.bg, borderColor: section.border }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold" style={{ color: 'var(--text-1)' }}>
+                      {item.name}
+                    </span>
+                    {item.tooltip && <HelpTooltip text={item.tooltip} />}
+                  </div>
+                  <div
+                    className="text-xs font-semibold break-words leading-relaxed"
+                    style={{ color: section.color, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
+                  >
+                    {item.formula}
+                  </div>
+                  {item.note && (
+                    <div className="text-[11px] leading-relaxed" style={{ color: 'var(--text-2)' }}>
+                      {item.note}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── Main Page with Tabs ──────────────────────────────────────────────────────
+const TABS = [
+  { id: 'basic'    as const, label: 'Quy Đổi Cơ Bản',    icon: <BookOpen size={14} /> },
+  { id: 'pve'      as const, label: 'Công Thức PVE',     icon: <Flame size={14} /> },
+  { id: 'pvp'      as const, label: 'Công Thức PVP',     icon: <Swords size={14} /> },
+  { id: 'formulas' as const, label: 'Tổng Hợp Công Thức', icon: <ListFilter size={14} /> },
+];
+
+export default function QuyDoiChiSo() {
+  const [activeTab, setActiveTab] = useState<'basic' | 'pve' | 'pvp' | 'formulas'>('basic');
+
+  return (
     <div
       className="min-h-full py-6 md:py-8 px-4 md:px-6"
       style={{ backgroundColor: 'var(--bg-page)', color: 'var(--text-1)' }}
     >
       <div className="max-w-[1140px] mx-auto space-y-5">
 
-        {/* 1. Phương án A ⇄ Phương án B */}
+        {/* Clean Tab Bar */}
         <motion.div
           variants={fadeUp}
           initial="hidden"
           animate="visible"
-          className="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] gap-4 items-start"
+          className="rounded-2xl border p-2 shadow-sm inline-flex flex-wrap items-center gap-1"
+          style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
         >
-          {(['A', 'B'] as const).map((side, sideIdx) => {
-            const rows = side === 'A' ? sideA : sideB;
-            const derived = side === 'A' ? derivedA : derivedB;
-            const badges = derivedToBadges(derived);
-            const accent = side === 'A' ? '#dc2626' : '#1e40af';
-            const accentBg = side === 'A' ? 'rgba(239,68,68,0.10)' : 'rgba(59,130,246,0.10)';
-
-            const card = (
-              <motion.div
-                key={`card-${side}`}
-                layout
-                className="rounded-2xl border p-5 space-y-4 shadow-sm"
-                style={{
-                  backgroundColor: 'var(--bg-card)',
-                  borderColor: 'var(--border)',
-                }}
+          {TABS.map(tab => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className="relative flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold cursor-pointer transition-colors"
+                style={{ color: active ? '#dc2626' : 'var(--text-2)' }}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="w-7 h-7 rounded-lg flex items-center justify-center text-xs font-black"
-                      style={{ backgroundColor: accentBg, color: accent }}
-                    >
-                      {side}
-                    </span>
-                    <span className="font-bold text-sm" style={{ color: 'var(--text-1)' }}>
-                      Phương án {side}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => addRow(side)}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border transition-colors"
-                    style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: accent }}
-                  >
-                    <Plus size={12} /> Thêm dòng
-                  </button>
-                </div>
-
-                {/* Stat Rows */}
-                <div className="space-y-2.5">
-                  <AnimatePresence initial={false}>
-                    {rows.map(row => (
-                      <motion.div
-                        key={row.id}
-                        initial={{ opacity: 0, y: -4 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -4 }}
-                        transition={{ duration: 0.16 }}
-                        className="flex items-center gap-2"
-                      >
-                        <StatSelect
-                          value={row.key}
-                          onChange={key => updateRow(side, row.id, { key })}
-                        />
-
-                        <input
-                          type="number"
-                          value={row.value}
-                          onChange={e => updateRow(side, row.id, { value: Number(e.target.value) })}
-                          className="w-24 px-3 py-2 rounded-xl text-sm font-bold text-right border outline-none"
-                          style={{
-                            backgroundColor: 'var(--bg-sunken)',
-                            borderColor: 'var(--border)',
-                            color: accent,
-                          }}
-                        />
-
-                        <button
-                          type="button"
-                          onClick={() => removeRow(side, row.id)}
-                          disabled={rows.length <= 1}
-                          title="Xóa dòng"
-                          className="p-2 rounded-lg cursor-pointer disabled:opacity-25 disabled:cursor-default transition-colors"
-                          style={{ color: 'var(--text-3)' }}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </motion.div>
-                    ))}
-                  </AnimatePresence>
-                </div>
-
-                {/* Converted badges */}
-                <div
-                  className="rounded-xl p-3.5 border space-y-2"
-                  style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)' }}
-                >
-                  <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-3)' }}>
-                    Chỉ số nhận được sau quy đổi
-                  </div>
-                  {badges.length === 0 ? (
-                    <div className="text-xs" style={{ color: 'var(--text-3)' }}>
-                      Nhập số điểm để xem kết quả quy đổi.
-                    </div>
-                  ) : (
-                    <div className="flex flex-wrap gap-2">
-                      {badges.map(b => (
-                        <span
-                          key={b.label}
-                          className="text-xs font-bold px-2.5 py-1 rounded-lg border"
-                          style={{
-                            backgroundColor: 'var(--bg-card)',
-                            borderColor: 'var(--border)',
-                            color: b.color,
-                            fontVariantNumeric: 'tabular-nums',
-                          }}
-                        >
-                          +{fmtNum(b.value)} {b.label}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </motion.div>
+                {active && (
+                  <motion.span
+                    layoutId="quydoi-main-tab"
+                    transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+                    className="absolute inset-0 rounded-xl"
+                    style={{ backgroundColor: 'var(--bg-sunken)', border: '1px solid var(--border)' }}
+                  />
+                )}
+                <span className="relative z-10 flex items-center gap-1.5">
+                  {tab.icon}
+                  {tab.label}
+                </span>
+              </button>
             );
-
-            if (sideIdx === 0) {
-              return [
-                card,
-                <div key="swap" className="flex justify-center lg:pt-16">
-                  <motion.button
-                    type="button"
-                    whileHover={{ rotate: 180, scale: 1.1 }}
-                    whileTap={{ scale: 0.9 }}
-                    transition={{ duration: 0.25 }}
-                    onClick={swapSides}
-                    title="Đổi chỗ Phương án A và B"
-                    className="w-10 h-10 rounded-full flex items-center justify-center cursor-pointer border shadow-sm"
-                    style={{
-                      backgroundColor: 'var(--bg-card)',
-                      borderColor: 'var(--border-strong)',
-                      color: '#dc2626',
-                    }}
-                  >
-                    <ArrowLeftRight size={16} />
-                  </motion.button>
-                </div>,
-              ];
-            }
-            return card;
           })}
         </motion.div>
 
-        {/* 2. Chi tiết so sánh sau quy đổi */}
-        {summaryRows.length > 0 && (
+        {/* Active Tab View */}
+        <AnimatePresence mode="wait">
           <motion.div
-            variants={fadeUp}
-            initial="hidden"
-            animate="visible"
-            custom={1}
-            className="rounded-2xl border overflow-hidden shadow-sm"
-            style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+            key={activeTab}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.2 }}
           >
-            <div className="px-5 py-3 border-b flex items-center gap-2" style={{ borderColor: 'var(--border)' }}>
-              <Swords size={15} style={{ color: '#dc2626' }} />
-              <span className="text-xs font-black uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>
-                Chi tiết so sánh sau quy đổi
-              </span>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr style={{ backgroundColor: 'var(--bg-sunken)', color: 'var(--text-2)' }}>
-                    <th className="text-left px-5 py-2.5 font-bold">Chỉ số nhận được</th>
-                    <th className="text-right px-5 py-2.5 font-bold" style={{ color: '#dc2626' }}>Phương án A</th>
-                    <th className="text-right px-5 py-2.5 font-bold" style={{ color: '#1e40af' }}>Phương án B</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {summaryRows.map(r => (
-                    <tr key={r.label} className="border-t" style={{ borderColor: 'var(--border)' }}>
-                      <td className="px-5 py-2.5 font-medium" style={{ color: 'var(--text-1)' }}>{r.label}</td>
-                      <td className="px-5 py-2.5 text-right font-bold" style={{ color: '#dc2626', fontVariantNumeric: 'tabular-nums' }}>
-                        {fmtNum(r.a)}
-                      </td>
-                      <td className="px-5 py-2.5 text-right font-bold" style={{ color: '#1e40af', fontVariantNumeric: 'tabular-nums' }}>
-                        {fmtNum(r.b)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            {activeTab === 'basic' && <BasicConverterTab />}
+            {activeTab === 'pve' && <PveCalculatorTab />}
+            {activeTab === 'pvp' && <PvpCalculatorTab />}
+            {activeTab === 'formulas' && <AllFormulasTab />}
           </motion.div>
-        )}
-
-        {/* 3. Thuộc Tính Cơ Bản */}
-        <motion.div
-          variants={fadeUp}
-          initial="hidden"
-          animate="visible"
-          custom={2}
-          className="rounded-2xl border p-5 space-y-3 shadow-sm"
-          style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
-        >
-          <div className="flex items-center gap-2">
-            <BookOpen size={15} style={{ color: '#dc2626' }} />
-            <p className="text-xs font-black uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>
-              Thuộc Tính Cơ Bản
-            </p>
-          </div>
-          <div className="space-y-2.5">
-            {NGU_DUY_INFO.map(item => (
-              <div
-                key={item.name}
-                className="rounded-xl p-3 border"
-                style={{ backgroundColor: item.bg, borderColor: item.border }}
-              >
-                <div className="font-bold text-sm" style={{ color: item.color }}>{item.name}</div>
-                <p className="text-xs font-semibold mt-1" style={{ color: 'var(--text-1)' }}>{item.effect}</p>
-              </div>
-            ))}
-          </div>
-        </motion.div>
+        </AnimatePresence>
 
       </div>
     </div>
