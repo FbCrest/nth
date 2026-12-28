@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Plus, Trash2, ArrowLeftRight, BookOpen, Swords, Shield,
@@ -1259,19 +1260,73 @@ function PvpCalculatorTab() {
   );
 }
 
-// ── Hover / Tap Tooltip Helper for plain-Vietnamese explanations ─────────────
+// ── Hover / Tap Tooltip Helper (portal-based, centered & never clipped) ──────
 function HelpTooltip({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const [pos, setPos] = useState<{
+    left: number;
+    top: number;
+    arrowLeft: number;
+    placement: 'top' | 'bottom';
+  }>({ left: 0, top: 0, arrowLeft: 0, placement: 'top' });
+
+  const WIDTH = 280;
+  const GAP = 9;
+  const MARGIN = 12;
+
+  const updatePos = () => {
+    const el = btnRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const clampedLeft = Math.max(
+      MARGIN,
+      Math.min(window.innerWidth - WIDTH - MARGIN, centerX - WIDTH / 2)
+    );
+    const arrowLeft = Math.max(14, Math.min(WIDTH - 14, centerX - clampedLeft));
+    const showBelow = rect.top < 120;
+
+    setPos({
+      left: clampedLeft,
+      top: showBelow ? rect.bottom + GAP : rect.top - GAP,
+      arrowLeft,
+      placement: showBelow ? 'bottom' : 'top',
+    });
+  };
+
+  const handleOpen = () => {
+    updatePos();
+    setOpen(true);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const onScrollOrResize = () => setOpen(false);
+    window.addEventListener('scroll', onScrollOrResize, true);
+    window.addEventListener('resize', onScrollOrResize);
+    return () => {
+      window.removeEventListener('scroll', onScrollOrResize, true);
+      window.removeEventListener('resize', onScrollOrResize);
+    };
+  }, [open]);
 
   return (
     <span
-      className="relative inline-flex items-center"
-      onMouseEnter={() => setOpen(true)}
+      className="relative inline-flex items-center shrink-0"
+      onMouseEnter={handleOpen}
       onMouseLeave={() => setOpen(false)}
     >
       <button
+        ref={btnRef}
         type="button"
-        onClick={() => setOpen(v => !v)}
+        onClick={e => {
+          e.stopPropagation();
+          if (open) setOpen(false);
+          else handleOpen();
+        }}
+        onFocus={handleOpen}
+        onBlur={() => setOpen(false)}
         aria-label="Giải thích công thức"
         className="inline-flex items-center justify-center rounded-full cursor-pointer transition-opacity hover:opacity-100 opacity-65"
         style={{ color: 'var(--text-2)' }}
@@ -1279,25 +1334,63 @@ function HelpTooltip({ text }: { text: string }) {
         <HelpCircle size={13} />
       </button>
 
-      <AnimatePresence>
-        {open && (
-          <motion.span
-            initial={{ opacity: 0, y: 4, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 4, scale: 0.96 }}
-            transition={{ duration: 0.14 }}
-            className="absolute right-0 bottom-full mb-2 z-50 w-72 rounded-xl border p-3 text-xs font-normal leading-relaxed shadow-lg pointer-events-none"
-            style={{
-              backgroundColor: 'var(--bg-card)',
-              borderColor: 'var(--border-strong)',
-              color: 'var(--text-1)',
-              boxShadow: '0 10px 26px rgba(0,0,0,0.14)',
-            }}
-          >
-            {text}
-          </motion.span>
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {open && (
+              <div
+                style={{
+                  position: 'fixed',
+                  left: pos.left,
+                  top: pos.top,
+                  width: WIDTH,
+                  transform: pos.placement === 'top' ? 'translateY(-100%)' : 'none',
+                  zIndex: 9999,
+                  pointerEvents: 'none',
+                }}
+              >
+                <motion.div
+                  initial={{ opacity: 0, y: pos.placement === 'top' ? 5 : -5, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: pos.placement === 'top' ? 5 : -5, scale: 0.96 }}
+                  transition={{ duration: 0.14, ease: [0.16, 1, 0.3, 1] }}
+                  className="relative rounded-xl border p-3 text-xs font-normal leading-relaxed whitespace-normal text-left"
+                  style={{
+                    backgroundColor: 'var(--bg-card)',
+                    borderColor: 'var(--border-strong)',
+                    color: 'var(--text-1)',
+                    boxShadow: '0 12px 28px rgba(0,0,0,0.16)',
+                  }}
+                >
+                  {text}
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      left: pos.arrowLeft,
+                      width: 8,
+                      height: 8,
+                      backgroundColor: 'var(--bg-card)',
+                      transform: 'translateX(-50%) rotate(45deg)',
+                      ...(pos.placement === 'top'
+                        ? {
+                            bottom: -5,
+                            borderRight: '1px solid var(--border-strong)',
+                            borderBottom: '1px solid var(--border-strong)',
+                          }
+                        : {
+                            top: -5,
+                            borderLeft: '1px solid var(--border-strong)',
+                            borderTop: '1px solid var(--border-strong)',
+                          }),
+                    }}
+                  />
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
     </span>
   );
 }
