@@ -47,7 +47,7 @@ export default function Home() {
         className="pointer-events-none w-full h-full object-cover block"
         style={{ transform: 'translateZ(0)' }}
       >
-        <source src="https://h.v.netease.com/2026/1123/723460358359de7eecf15d99f6d111f4.mp4" />
+        <source src="https://h.v.netease.com/2026/1221/cd6d8a4cc964ef2d1077b93c46188593qt.mp4" />
       </video>
       <MusicPlayer />
     </div>
