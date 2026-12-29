@@ -1920,9 +1920,6 @@ function MarginalCompareBox({
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-medium hidden sm:inline" style={{ color: 'var(--text-3)' }}>
-            Ví dụ: +120 Tấn Công so với +180 Phá Phòng
-          </span>
           {isCustom && (
             <button
               type="button"
@@ -2019,11 +2016,18 @@ function MarginalCompareBox({
         <div className="space-y-0.5">
           <div>
             <strong style={{ color: '#1e40af' }}>• Phá Phòng (tăng dần đến trần):</strong>{' '}
-            <code>Xuyên thủ = 1 − min(0.8, D ÷ (D + {defCoeffLabel}))</code> với <code>D = max(0, Phòng Ngự thực − Phá Phòng)</code>
+            <code>Xuyên thủ = 1 − [Phòng Ngự còn lại ÷ (Phòng Ngự còn lại + {defCoeffLabel})]</code>
           </div>
           <div className="pl-3 text-[11.5px]" style={{ color: 'var(--text-3)' }}>
-            Khi Phá Phòng tăng, <code>D</code> giảm làm tỷ lệ <code>Xuyên thủ</code> tăng nhanh dần theo hàm phân số. Khi <code>Phá Phòng ≥ {fmtNum(realDef, 0)}</code> thì <code>D = 0</code> (đạt trần xuyên thủ <code>100%</code>), cộng thêm cho <code>+0.00%</code>.
+            Trong đó <strong>Phòng Ngự còn lại</strong> = <code>Phòng Ngự thực − Phá Phòng</code> (nếu ra số âm thì tính là <code>0</code>); phần giảm sát thương trong ngoặc vuông tối đa là <code>80%</code> (<code>0.8</code>). Khi <code>Phá Phòng ≥ {fmtNum(realDef, 0)}</code> thì Phòng Ngự còn lại bằng <code>0</code> (đạt trần xuyên thủ <code>100%</code>), cộng thêm cho <code>+0.00%</code>.
           </div>
+        </div>
+        <div
+          className="pt-2 border-t text-[11.5px] flex flex-wrap gap-x-4 gap-y-1"
+          style={{ borderColor: 'var(--border)', color: 'var(--text-3)' }}
+        >
+          <span><strong>Δ (delta):</strong> số điểm bạn nhập cộng thêm (hiện là <code>+{fmtNum(deltas.atk, 0)}</code> cho Tấn Công).</span>
+          <span><strong>Phòng Ngự thực:</strong> <code>Phòng Ngự {targetName} × (1 − % Bỏ Qua Phòng Ngự)</code>.</span>
         </div>
       </div>
     </div>
@@ -2311,11 +2315,15 @@ function PveCalculatorTab() {
           Công thức PVE áp dụng
         </p>
         <div>• <strong>Hệ số cấp</strong> = <code>8 × (Cấp − 75) − 2</code></div>
-        <div>• <strong>Phòng Ngự còn lại</strong> = <code>max(0, Phòng Ngự Boss × (1 − % Bỏ Qua) − Phá Phòng)</code> <em>(nếu âm thì tính là 0)</em></div>
-        <div>• <strong>Tỷ lệ Xuyên Thủ</strong> = <code>1 − min(0.8, Phòng Ngự còn lại / (Phòng Ngự còn lại + 1.5 × 72^1.8))</code> <em>(giảm sát thương tối đa 80%)</em></div>
-        <div>• <strong>Tỷ lệ Hội Tâm</strong> = <code>Giới hạn 5%–100% của [1 / (1 + e^(1 − (Hội Tâm − Kháng Hội Tâm) / (0.6 × 72^1.8))) + % Hội Tâm thêm]</code></div>
+        <div>• <strong>Phòng Ngự còn lại</strong> = <code>Phòng Ngự Boss × (1 − % Bỏ Qua) − Phá Phòng</code> <em>(nếu ra số âm thì tính là 0)</em></div>
+        <div>• <strong>Tỷ lệ Xuyên Thủ</strong> = <code>1 − [Phòng Ngự còn lại ÷ (Phòng Ngự còn lại + 1.5 × 72^1.8)]</code> <em>(phần giảm sát thương tối đa 80%)</em></div>
+        <div>• <strong>Tỷ lệ Hội Tâm</strong> = <code>Giới hạn 5%–100% của [1 ÷ (1 + e^(1 − (Hội Tâm − Kháng Hội Tâm) ÷ (0.6 × 72^1.8))) + % Hội Tâm thêm]</code></div>
         <div>• <strong>Sát thương cơ bản</strong> = <code>(Hệ số cấp + Tấn Công + Khắc Chế Thủ Lĩnh + Tăng Cường Kỹ Năng − Kháng Boss) × Tỷ lệ Xuyên Thủ</code></div>
         <div>• <strong>Sát thương kỳ vọng</strong> = <code>Sát thương cơ bản × (1 + Tỷ lệ Hội Tâm × (Sát Thương Hội Tâm − 1)) × (1 + % Khắc Chế) × (1 + % Tăng Sát Thương) × (1 + % Tốc Đánh × 0.5)</code></div>
+        <div className="pt-2.5 mt-1 border-t text-xs flex flex-wrap gap-x-5 gap-y-1" style={{ borderColor: 'var(--border)', color: 'var(--text-3)' }}>
+          <span><strong>e:</strong> hằng số toán học Euler (≈ <code>2.71828</code>), tạo đường cong tỷ lệ Hội Tâm mềm (tăng nhanh ở giữa, chậm dần gần 5% và 100%).</span>
+          <span><strong>^:</strong> dấu lũy thừa / mũ (ví dụ <code>72^1.8</code> là 72 mũ 1.8 ≈ <code>2.204</code>).</span>
+        </div>
       </div>
     </div>
   );
@@ -2640,11 +2648,15 @@ function PvpCalculatorTab() {
         <p className="text-xs font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-3)' }}>
           Công thức PVP áp dụng
         </p>
-        <div>• <strong>Tỷ lệ Xuyên Thủ PVP</strong> = <code>1 − min(0.8, Phòng Ngự còn lại / (Phòng Ngự còn lại + 1.5 × 66^1.8))</code> <em>(giảm sát thương tối đa 80%)</em></div>
-        <div>• <strong>Tỷ lệ Hội Tâm PVP</strong> = <code>Giới hạn 5%–100% của [1 / (1 + e^(1 − (Hội Tâm − Kháng Hội Tâm) / (0.6 × 66^1.8))) + % Hội Tâm thêm]</code></div>
+        <div>• <strong>Tỷ lệ Xuyên Thủ PVP</strong> = <code>1 − [Phòng Ngự còn lại ÷ (Phòng Ngự còn lại + 1.5 × 66^1.8)]</code> <em>(phần giảm sát thương tối đa 80%)</em></div>
+        <div>• <strong>Tỷ lệ Hội Tâm PVP</strong> = <code>Giới hạn 5%–100% của [1 ÷ (1 + e^(1 − (Hội Tâm − Kháng Hội Tâm) ÷ (0.6 × 66^1.8))) + % Hội Tâm thêm]</code></div>
         <div>• <strong>% Khắc chế lưu phái ròng</strong> = <code>Giới hạn −35% đến +30% của (% Khắc chế lưu phái − % Chống đỡ lưu phái)</code></div>
-        <div>• <strong>Hệ số Sát Thương Hội Tâm hiệu dụng</strong> = <code>max(Sát Thương Hội Tâm − Kháng Sát Thương Hội Tâm, 135%)</code> <em>(sàn tối thiểu 135%)</em></div>
-        <div>• <strong>3 mức sát thương kỹ năng</strong> (gọi <em>D</em> là sát thương sau xuyên thủ, khắc chế và giảm sát thương địch): Đòn thường = <code>D × (Hệ số kỹ năng / 100) × 0.5</code>; Đòn bị Đỡ = <code>Đòn thường × (1 − % Tỷ lệ đỡ)</code>; Đòn Bạo kích = <code>Đòn thường × (Sát Thương Hội Tâm − Kháng Sát Thương Hội Tâm)</code></div>
+        <div>• <strong>Hệ số Sát Thương Hội Tâm hiệu dụng</strong> = <code>Sát Thương Hội Tâm − Kháng Sát Thương Hội Tâm</code> <em>(thấp nhất là 135%)</em></div>
+        <div>• <strong>3 mức sát thương kỹ năng</strong>: Đòn thường = <code>Sát thương sau xuyên thủ, khắc chế &amp; giảm sát thương địch × (Hệ số kỹ năng ÷ 100) × 0.5</code>; Đòn bị Đỡ = <code>Đòn thường × (1 − % Tỷ lệ đỡ)</code>; Đòn Bạo kích = <code>Đòn thường × (Sát Thương Hội Tâm − Kháng Sát Thương Hội Tâm)</code></div>
+        <div className="pt-2.5 mt-1 border-t text-xs flex flex-wrap gap-x-5 gap-y-1" style={{ borderColor: 'var(--border)', color: 'var(--text-3)' }}>
+          <span><strong>e:</strong> hằng số toán học Euler (≈ <code>2.71828</code>), tạo đường cong tỷ lệ Hội Tâm mềm (tăng nhanh ở giữa, chậm dần gần 5% và 100%).</span>
+          <span><strong>^:</strong> dấu lũy thừa / mũ (ví dụ <code>66^1.8</code> là 66 mũ 1.8 ≈ <code>1.887</code>).</span>
+        </div>
       </div>
     </div>
   );
