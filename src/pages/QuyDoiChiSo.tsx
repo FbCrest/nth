@@ -1691,52 +1691,6 @@ function ExtraAttributesPanel({
                           ]
                     }
                   />
-                  {mode === 'pve' ? (
-                    <>
-                      <NumField
-                        label="Số lượng U Ảnh (+3.5%/món)"
-                        value={extra.youyingCount}
-                        onChange={v => setEx('youyingCount', Math.max(0, v))}
-                      />
-                      <OptionSelect
-                        label="Khốc Tiếu Nữ - Song Sinh"
-                        value={extra.shuangSheng}
-                        onChange={v => setEx('shuangSheng', v)}
-                        tooltip="Chọn trực tiếp trạng thái quẻ bói đúng như mô tả vật phẩm trong game: Quẻ Cười tăng Phá Phòng, Quẻ Khóc tăng Hội Tâm và -20 Tấn Công. Bản Khiêu Chiến Vinh Dự Kỳ Mộng Nguyệt Kiến Lĩnh nhân đôi hiệu ứng."
-                        options={shuangShengOptions}
-                      />
-                      <OptionSelect
-                        label="Triều Lộ - Ngân Liên"
-                        value={extra.chaoLu}
-                        onChange={v => setEx('chaoLu', v)}
-                        options={[
-                          { value: '0', label: 'Không' },
-                          { value: '179', label: '179 (+50 Phá Phòng, +120 Hội Tâm)' },
-                          { value: '185', label: '185 (+65 Phá Phòng, +130 Hội Tâm)' },
-                        ]}
-                      />
-                      <OptionSelect
-                        label="Vô Danh Quỷ Khải - Chưởng"
-                        value={extra.wuMingArmor}
-                        onChange={v => setEx('wuMingArmor', v)}
-                        options={[
-                          { value: '0', label: 'Không' },
-                          { value: '1', label: 'Có (+4% Khắc Chế Thủ Lĩnh)' },
-                        ]}
-                      />
-                    </>
-                  ) : (
-                    <OptionSelect
-                      label="Thần binh / Vũ khí cam"
-                      value={extra.divineWeapon}
-                      onChange={v => setEx('divineWeapon', v)}
-                      tooltip="Trang bị Thần binh / Vũ khí cam (Thừa Linh Chi Khiếu) cộng +289 Tấn Công."
-                      options={[
-                        { value: '0', label: 'Không' },
-                        { value: '1', label: 'Có (+289 Tấn Công)' },
-                      ]}
-                    />
-                  )}
                 </div>
               </div>
 
@@ -2728,48 +2682,17 @@ function InternalSkillEarningsPanels({
   );
 }
 
-type StatsInputMode = 'final' | 'additive';
-
-function StatsModeToggle({
-  mode,
-  onChange,
-}: {
-  mode: StatsInputMode;
-  onChange: (m: StatsInputMode) => void;
-}) {
+function FinalStatsNote() {
   return (
     <div
-      className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border text-[11.5px]"
-      style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)' }}
+      className="px-3 py-2 rounded-xl border text-[11.5px] leading-relaxed"
+      style={{
+        backgroundColor: 'var(--bg-sunken)',
+        borderColor: 'var(--border)',
+        color: 'var(--text-2)',
+      }}
     >
-      <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: 'var(--text-2)' }}>
-        <span>Chế độ tính:</span>
-        <HelpTooltip text="• Đã gồm sẵn: coi các số bạn gõ trong ô là chỉ số tổng kết cuối cùng trên bảng nhân vật; các badge xanh/đỏ chỉ hiển thị tham khảo, không cộng trùng vào sát thương.\n• Tự cộng thêm: tự cộng/nhân toàn bộ buff từ môn phái, trang bị, Chu Thiên và Nội Công lên trên số bạn nhập." />
-      </span>
-      <div className="inline-flex rounded-lg p-0.5 border" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}>
-        <button
-          type="button"
-          onClick={() => onChange('final')}
-          className="px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-colors"
-          style={{
-            backgroundColor: mode === 'final' ? 'rgba(22,163,74,0.12)' : 'transparent',
-            color: mode === 'final' ? '#15803d' : 'var(--text-3)',
-          }}
-        >
-          Đã gồm sẵn
-        </button>
-        <button
-          type="button"
-          onClick={() => onChange('additive')}
-          className="px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-colors"
-          style={{
-            backgroundColor: mode === 'additive' ? 'rgba(220,38,38,0.12)' : 'transparent',
-            color: mode === 'additive' ? '#dc2626' : 'var(--text-3)',
-          }}
-        >
-          Tự cộng thêm
-        </button>
-      </div>
+      Nhập trực tiếp <strong style={{ color: 'var(--text-1)' }}>chỉ số tổng kết cuối cùng</strong> trên bảng nhân vật trong game. Các số cộng/trừ bên cạnh ô chỉ để tham khảo môn phái, trang bị, Chu Thiên và Nội Công đó tăng gì — không cộng trùng vào sát thương. Đối với <strong style={{ color: 'var(--text-1)' }}>độc trân, nội công đặc thù hoặc hiệu ứng khi vào chiến đấu mới kích hoạt</strong>, người dùng tự cộng thêm vào các ô tương ứng.
     </div>
   );
 }
@@ -2783,7 +2706,6 @@ function PveCalculatorTab() {
       compareDeltas?: Partial<CompareDeltas>;
       selectedBossId?: string;
       selectedSchoolId?: string;
-      statsMode?: StatsInputMode;
     }>(STORAGE_KEYS.pve)
   );
   const [p, setP] = useState(() => ({ ...DEFAULT_PVE, ...(cachedPve?.p ?? {}) }));
@@ -2801,9 +2723,6 @@ function PveCalculatorTab() {
   const [selectedSchoolId, setSelectedSchoolId] = useState(() =>
     typeof cachedPve?.selectedSchoolId === 'string' ? cachedPve.selectedSchoolId : 'none'
   );
-  const [statsMode, setStatsMode] = useState<StatsInputMode>(() =>
-    cachedPve?.statsMode === 'additive' ? 'additive' : 'final'
-  );
 
   useEffect(() => {
     writeCache(STORAGE_KEYS.pve, {
@@ -2813,9 +2732,9 @@ function PveCalculatorTab() {
       compareDeltas,
       selectedBossId,
       selectedSchoolId,
-      statsMode,
     });
-  }, [p, extra, showExtra, compareDeltas, selectedBossId, selectedSchoolId, statsMode]);
+  }, [p, extra, showExtra, compareDeltas, selectedBossId, selectedSchoolId]);
+  const [editBoss, setEditBoss] = useState(false);
   const set = <K extends keyof typeof DEFAULT_PVE>(k: K, v: number) =>
     setP(prev => ({ ...prev, [k]: v }));
   const setEx = <K extends keyof ExtraStats>(k: K, v: ExtraStats[K]) =>
@@ -2838,18 +2757,18 @@ function PveCalculatorTab() {
   const totalLeaderPct = extraBuff.leaderRestrainedPct;
   const totalSpeedPct = schoolBuff.attackSpeedPct ?? 0;
 
-  const applyBuffs = statsMode === 'additive';
-  const appliedAtkPct = applyBuffs ? totalAtkPct : 0;
-  const appliedAtkFlat = applyBuffs ? extraBuff.attackFlat : 0;
-  const appliedIgnoreDefFlat = applyBuffs ? extraBuff.ignoreDefFlat : 0;
-  const appliedCritPct = applyBuffs ? totalCritPct : 0;
-  const appliedCritFlat = applyBuffs ? extraBuff.critFlat : 0;
-  const appliedCritRatePct = applyBuffs ? extraBuff.critRatePct : 0;
-  const appliedCritDmgPct = applyBuffs ? extraBuff.critDmgPct : 0;
-  const appliedIgnoreDefObjPct = applyBuffs ? totalIgnoreDefObjPct : p.ignoreDefenseObjPct;
-  const appliedBonusDmgPct = applyBuffs ? totalBonusDmgPct : 0;
-  const appliedLeaderPct = applyBuffs ? totalLeaderPct : 0;
-  const appliedSpeedPct = applyBuffs ? totalSpeedPct : 0;
+  // Luôn dùng đúng chỉ số tổng kết cuối cùng trên bảng nhân vật; các badge chỉ hiển thị tham khảo
+  const appliedAtkPct = 0;
+  const appliedAtkFlat = 0;
+  const appliedIgnoreDefFlat = 0;
+  const appliedCritPct = 0;
+  const appliedCritFlat = 0;
+  const appliedCritRatePct = 0;
+  const appliedCritDmgPct = 0;
+  const appliedIgnoreDefObjPct = p.ignoreDefenseObjPct;
+  const appliedBonusDmgPct = 0;
+  const appliedLeaderPct = 0;
+  const appliedSpeedPct = 0;
 
   const result = useMemo(() => {
     const gradeCoeff = 8 * (p.level - 75) - 2;
@@ -2953,7 +2872,7 @@ function PveCalculatorTab() {
       finalDamage,
       marginal,
     };
-  }, [p, schoolBuff, extraBuff, applyBuffs, appliedAtkPct, appliedAtkFlat, appliedIgnoreDefFlat, appliedCritPct, appliedCritFlat, appliedCritRatePct, appliedCritDmgPct, appliedIgnoreDefObjPct, appliedBonusDmgPct, appliedLeaderPct, appliedSpeedPct, compareDeltas]);
+  }, [p, schoolBuff, extraBuff, appliedAtkPct, appliedAtkFlat, appliedIgnoreDefFlat, appliedCritPct, appliedCritFlat, appliedCritRatePct, appliedCritDmgPct, appliedIgnoreDefObjPct, appliedBonusDmgPct, appliedLeaderPct, appliedSpeedPct, compareDeltas]);
 
   return (
     <div className="space-y-5">
@@ -2981,7 +2900,6 @@ function PveCalculatorTab() {
                   selectedSchoolId,
                   selectedBossId,
                   compareDeltas,
-                  statsMode,
                 })}
                 onImport={data => {
                   if (data.p && typeof data.p === 'object') {
@@ -2992,7 +2910,6 @@ function PveCalculatorTab() {
                   }
                   if (typeof data.selectedSchoolId === 'string') setSelectedSchoolId(data.selectedSchoolId);
                   if (typeof data.selectedBossId === 'string') setSelectedBossId(data.selectedBossId);
-                  if (data.statsMode === 'final' || data.statsMode === 'additive') setStatsMode(data.statsMode);
                   if (data.compareDeltas && typeof data.compareDeltas === 'object') {
                     setCompareDeltas(prev => ({ ...prev, ...(data.compareDeltas as Partial<CompareDeltas>) }));
                   }
@@ -3008,7 +2925,7 @@ function PveCalculatorTab() {
               </button>
             </div>
           </div>
-          <StatsModeToggle mode={statsMode} onChange={setStatsMode} />
+          <FinalStatsNote />
           <SchoolSelect value={selectedSchoolId} onChange={setSelectedSchoolId} />
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <NumField label="Cấp độ" value={p.level} onChange={v => set('level', v)} />
@@ -3032,11 +2949,47 @@ function PveCalculatorTab() {
           style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
         >
           <div className="space-y-4">
-            <div className="flex items-center gap-2">
-              <Shield size={15} style={{ color: '#1e40af' }} />
-              <span className="text-xs font-black uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>
-                Chỉ số Boss mục tiêu
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Shield size={15} style={{ color: '#1e40af' }} />
+                <span className="text-xs font-black uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>
+                  Chỉ số Boss mục tiêu
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {isCustomBoss && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const boss = BOSS_PRESETS.find(b => b.id === selectedBossId) ?? BOSS_PRESETS[0];
+                      setSelectedBossId(boss.id);
+                      setP(prev => ({
+                        ...prev,
+                        bossDefense: boss.defense,
+                        bossResist: boss.resist,
+                        bossCritResist: boss.critResist,
+                      }));
+                      setEditBoss(false);
+                    }}
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer border"
+                    style={{ backgroundColor: 'rgba(220,38,38,0.08)', borderColor: 'rgba(220,38,38,0.30)', color: '#dc2626' }}
+                  >
+                    <RotateCcw size={11} /> Khôi phục
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setEditBoss(v => !v)}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer border"
+                  style={{
+                    backgroundColor: editBoss ? 'rgba(30,64,175,0.10)' : 'var(--bg-sunken)',
+                    borderColor: editBoss ? 'rgba(30,64,175,0.35)' : 'var(--border)',
+                    color: editBoss ? '#1e40af' : 'var(--text-2)',
+                  }}
+                >
+                  {editBoss ? 'Xong' : 'Tùy chỉnh'}
+                </button>
+              </div>
             </div>
 
             <BossSelect
@@ -3052,14 +3005,42 @@ function PveCalculatorTab() {
                   bossResist: boss.resist,
                   bossCritResist: boss.critResist,
                 }));
+                setEditBoss(false);
               }}
             />
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <NumField label="Phòng Ngự Boss" value={p.bossDefense} onChange={v => set('bossDefense', v)} accent="#1e40af" />
-              <NumField label="Chống Đỡ / Kháng" value={p.bossResist} onChange={v => set('bossResist', v)} />
-              <NumField label="Kháng Hội Tâm" value={p.bossCritResist} onChange={v => set('bossCritResist', v)} />
-            </div>
+            {editBoss ? (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <NumField label="Phòng Ngự Boss" value={p.bossDefense} onChange={v => set('bossDefense', v)} accent="#1e40af" />
+                <NumField label="Chống Đỡ / Kháng" value={p.bossResist} onChange={v => set('bossResist', v)} />
+                <NumField label="Kháng Hội Tâm" value={p.bossCritResist} onChange={v => set('bossCritResist', v)} />
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {[
+                  { label: 'Phòng Ngự Boss', val: p.bossDefense, color: '#1e40af' },
+                  { label: 'Chống Đỡ / Kháng', val: p.bossResist, color: 'var(--text-1)' },
+                  { label: 'Kháng Hội Tâm', val: p.bossCritResist, color: 'var(--text-1)' },
+                ].map(item => (
+                  <div key={item.label} className="flex flex-col gap-1">
+                    <span className="text-xs font-semibold truncate" style={{ color: 'var(--text-2)' }}>
+                      {item.label}
+                    </span>
+                    <div
+                      className="px-3 py-2 rounded-xl text-[15px] font-bold border"
+                      style={{
+                        backgroundColor: 'var(--bg-sunken)',
+                        borderColor: 'var(--border)',
+                        color: item.color,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {fmtNum(item.val, 0)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* 2 thanh tiến độ chạm trần Boss */}
             <div className="space-y-3 pt-1">
@@ -3327,7 +3308,6 @@ function PvpCalculatorTab() {
       showExtra?: boolean;
       compareDeltas?: Partial<CompareDeltas>;
       selectedSchoolId?: string;
-      statsMode?: StatsInputMode;
     }>(STORAGE_KEYS.pvp)
   );
   const [p, setP] = useState(() => ({ ...DEFAULT_PVP, ...(cachedPvp?.p ?? {}) }));
@@ -3342,9 +3322,6 @@ function PvpCalculatorTab() {
   const [selectedSchoolId, setSelectedSchoolId] = useState(() =>
     typeof cachedPvp?.selectedSchoolId === 'string' ? cachedPvp.selectedSchoolId : 'none'
   );
-  const [statsMode, setStatsMode] = useState<StatsInputMode>(() =>
-    cachedPvp?.statsMode === 'additive' ? 'additive' : 'final'
-  );
 
   useEffect(() => {
     writeCache(STORAGE_KEYS.pvp, {
@@ -3353,9 +3330,8 @@ function PvpCalculatorTab() {
       showExtra,
       compareDeltas,
       selectedSchoolId,
-      statsMode,
     });
-  }, [p, extra, showExtra, compareDeltas, selectedSchoolId, statsMode]);
+  }, [p, extra, showExtra, compareDeltas, selectedSchoolId]);
   const set = <K extends keyof typeof DEFAULT_PVP>(k: K, v: number) =>
     setP(prev => ({ ...prev, [k]: v }));
 
@@ -3367,18 +3343,18 @@ function PvpCalculatorTab() {
   const totalBonusDmgPct = (schoolBuff.bonusDmgPct ?? 0) + extraBuff.bonusDmgPct;
   const totalSchoolRestrainedPct = extraBuff.schoolRestrainedPct;
 
-  const applyBuffs = statsMode === 'additive';
-  const appliedAtkPct = applyBuffs ? totalAtkPct : 0;
-  const appliedAtkFlat = applyBuffs ? extraBuff.attackFlat : 0;
-  const appliedIgnoreDefFlat = applyBuffs ? extraBuff.ignoreDefFlat : 0;
-  const appliedCritPct = applyBuffs ? totalCritPct : 0;
-  const appliedCritFlat = applyBuffs ? extraBuff.critFlat : 0;
-  const appliedCritRatePct = applyBuffs ? extraBuff.critRatePct : 0;
-  const appliedCritDmgPct = applyBuffs ? extraBuff.critDmgPct : 0;
-  const appliedSchoolRestrainedPct = applyBuffs ? totalSchoolRestrainedPct : 0;
-  const appliedIgnoreDefObjPct = applyBuffs ? p.ignoreDefenseObjPct + (schoolBuff.ignoreDefObjPct ?? 0) : p.ignoreDefenseObjPct;
-  const appliedBonusDmgPct = applyBuffs ? totalBonusDmgPct : 0;
-  const appliedSpeedPct = applyBuffs ? schoolBuff.attackSpeedPct ?? 0 : 0;
+  // Luôn dùng đúng chỉ số tổng kết cuối cùng trên bảng nhân vật; các badge chỉ hiển thị tham khảo
+  const appliedAtkPct = 0;
+  const appliedAtkFlat = 0;
+  const appliedIgnoreDefFlat = 0;
+  const appliedCritPct = 0;
+  const appliedCritFlat = 0;
+  const appliedCritRatePct = 0;
+  const appliedCritDmgPct = 0;
+  const appliedSchoolRestrainedPct = 0;
+  const appliedIgnoreDefObjPct = p.ignoreDefenseObjPct;
+  const appliedBonusDmgPct = 0;
+  const appliedSpeedPct = 0;
 
   const result = useMemo(() => {
     const gradeCoeff = 8 * (p.level - 75) - 2;
@@ -3465,7 +3441,7 @@ function PvpCalculatorTab() {
       survivability,
       marginal,
     };
-  }, [p, schoolBuff, extraBuff, applyBuffs, appliedAtkPct, appliedAtkFlat, appliedIgnoreDefFlat, appliedCritPct, appliedCritFlat, appliedCritRatePct, appliedCritDmgPct, appliedSchoolRestrainedPct, appliedIgnoreDefObjPct, appliedBonusDmgPct, appliedSpeedPct, compareDeltas]);
+  }, [p, schoolBuff, extraBuff, appliedAtkPct, appliedAtkFlat, appliedIgnoreDefFlat, appliedCritPct, appliedCritFlat, appliedCritRatePct, appliedCritDmgPct, appliedSchoolRestrainedPct, appliedIgnoreDefObjPct, appliedBonusDmgPct, appliedSpeedPct, compareDeltas]);
 
   return (
     <div className="space-y-5">
@@ -3492,7 +3468,6 @@ function PvpCalculatorTab() {
                   extra,
                   selectedSchoolId,
                   compareDeltas,
-                  statsMode,
                 })}
                 onImport={data => {
                   if (data.p && typeof data.p === 'object') {
@@ -3502,7 +3477,6 @@ function PvpCalculatorTab() {
                     setExtra(prev => ({ ...prev, ...(data.extra as Partial<ExtraStats>) }));
                   }
                   if (typeof data.selectedSchoolId === 'string') setSelectedSchoolId(data.selectedSchoolId);
-                  if (data.statsMode === 'final' || data.statsMode === 'additive') setStatsMode(data.statsMode);
                   if (data.compareDeltas && typeof data.compareDeltas === 'object') {
                     setCompareDeltas(prev => ({ ...prev, ...(data.compareDeltas as Partial<CompareDeltas>) }));
                   }
@@ -3518,7 +3492,7 @@ function PvpCalculatorTab() {
               </button>
             </div>
           </div>
-          <StatsModeToggle mode={statsMode} onChange={setStatsMode} />
+          <FinalStatsNote />
           <SchoolSelect value={selectedSchoolId} onChange={setSelectedSchoolId} />
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <NumField label="Cấp độ" value={p.level} onChange={v => set('level', v)} />
