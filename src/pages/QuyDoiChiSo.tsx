@@ -1135,14 +1135,14 @@ function MultiIconSelect({
               </div>
             ) : (
               <>
-                {onClear && selectedIds.length > 0 && (
-                  <div
-                    className="flex items-center justify-between px-2.5 py-1.5 mb-1 border-b text-[11px]"
-                    style={{ borderColor: 'var(--border)' }}
-                  >
-                    <span className="font-semibold" style={{ color: 'var(--text-3)' }}>
-                      Đã chọn {selectedIds.length}/{items.length}
-                    </span>
+                <div
+                  className="flex items-center justify-between px-2.5 py-1.5 mb-1 border-b text-[11px]"
+                  style={{ borderColor: 'var(--border)' }}
+                >
+                  <span className="font-semibold" style={{ color: 'var(--text-3)' }}>
+                    Đã chọn {selectedIds.length}/{items.length}
+                  </span>
+                  {onClear && selectedIds.length > 0 && (
                     <button
                       type="button"
                       onClick={onClear}
@@ -1151,8 +1151,8 @@ function MultiIconSelect({
                     >
                       Bỏ chọn tất cả
                     </button>
-                  </div>
-                )}
+                  )}
+                </div>
                 {items.map((opt, idx) => {
                   const active = selectedIds.includes(opt.id);
                   const showGroupHeader = opt.group && (idx === 0 || items[idx - 1].group !== opt.group);
@@ -1830,9 +1830,9 @@ function ExtraAttributesPanel({
                       }
                       emptyText="Hãy chọn ít nhất 1 Nội Công ở danh sách bên trái."
                       disabled={extra.selectedInternalSkills.length === 0}
-                      accent="#6d28d9"
-                      accentBg="rgba(124,58,237,0.10)"
-                      accentBorder="rgba(124,58,237,0.45)"
+                      accent="#dc2626"
+                      accentBg="rgba(220,38,38,0.10)"
+                      accentBorder="rgba(220,38,38,0.45)"
                       items={INTERNAL_SKILL_PRESETS.filter(sk =>
                         extra.selectedInternalSkills.includes(sk.id)
                       ).map(sk => ({
@@ -1863,9 +1863,20 @@ function ExtraAttributesPanel({
                     />
                   </div>
 
-                  {extra.selectedInternalSkills.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-0.5">
-                      {INTERNAL_SKILL_PRESETS.filter(sk =>
+                  <div className="flex flex-wrap items-center gap-1.5 min-h-[34px] pt-0.5">
+                    {extra.selectedInternalSkills.length === 0 ? (
+                      <span
+                        className="inline-flex items-center px-2.5 py-1 rounded-lg border border-dashed text-[11px] font-medium"
+                        style={{
+                          backgroundColor: 'var(--bg-sunken)',
+                          borderColor: 'var(--border)',
+                          color: 'var(--text-3)',
+                        }}
+                      >
+                        Chưa chọn nội công nào
+                      </span>
+                    ) : (
+                      INTERNAL_SKILL_PRESETS.filter(sk =>
                         extra.selectedInternalSkills.includes(sk.id)
                       ).map(sk => {
                         const isLY = extra.selectedLingYunSkills.includes(sk.id);
@@ -1874,9 +1885,9 @@ function ExtraAttributesPanel({
                             key={sk.id}
                             className="inline-flex items-center gap-1.5 pl-1 pr-2 py-1 rounded-lg border text-[11px] font-bold"
                             style={{
-                              backgroundColor: isLY ? 'rgba(124,58,237,0.10)' : 'rgba(22,163,74,0.08)',
-                              borderColor: isLY ? 'rgba(124,58,237,0.40)' : 'rgba(22,163,74,0.35)',
-                              color: isLY ? '#6d28d9' : '#15803d',
+                              backgroundColor: isLY ? 'rgba(220,38,38,0.10)' : 'rgba(22,163,74,0.08)',
+                              borderColor: isLY ? 'rgba(220,38,38,0.40)' : 'rgba(22,163,74,0.35)',
+                              color: isLY ? '#dc2626' : '#15803d',
                             }}
                           >
                             <img
@@ -1888,16 +1899,16 @@ function ExtraAttributesPanel({
                             {isLY && (
                               <span
                                 className="text-[9.5px] font-extrabold px-1 py-0.5 rounded leading-none"
-                                style={{ backgroundColor: 'rgba(124,58,237,0.16)', color: '#6d28d9' }}
+                                style={{ backgroundColor: 'rgba(220,38,38,0.16)', color: '#dc2626' }}
                               >
                                 Linh Vận
                               </span>
                             )}
                           </span>
                         );
-                      })}
-                    </div>
-                  )}
+                      })
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
@@ -2105,8 +2116,8 @@ function SelectedInternalSummary({
               title={isLY ? `${sk.label} (Linh Vận)` : sk.label}
               className="relative inline-flex rounded-lg p-0.5 border"
               style={{
-                backgroundColor: isLY ? 'rgba(124,58,237,0.12)' : 'var(--bg-card)',
-                borderColor: isLY ? 'rgba(124,58,237,0.55)' : 'var(--border)',
+                backgroundColor: isLY ? 'rgba(220,38,38,0.10)' : 'var(--bg-card)',
+                borderColor: isLY ? 'rgba(220,38,38,0.50)' : 'var(--border)',
               }}
             >
               <img
@@ -2117,7 +2128,7 @@ function SelectedInternalSummary({
               {isLY && (
                 <span
                   className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full border"
-                  style={{ backgroundColor: '#7c3aed', borderColor: 'var(--bg-card)' }}
+                  style={{ backgroundColor: '#dc2626', borderColor: 'var(--bg-card)' }}
                 />
               )}
             </span>
@@ -2131,8 +2142,8 @@ function SelectedInternalSummary({
         <span
           className="px-1.5 py-0.5 rounded-md leading-none"
           style={{
-            backgroundColor: lyCount > 0 ? 'rgba(124,58,237,0.14)' : 'var(--bg-card)',
-            color: lyCount > 0 ? '#6d28d9' : 'var(--text-3)',
+            backgroundColor: lyCount > 0 ? 'rgba(220,38,38,0.12)' : 'var(--bg-card)',
+            color: lyCount > 0 ? '#dc2626' : 'var(--text-3)',
           }}
         >
           Linh Vận: {lyCount}
@@ -2214,6 +2225,506 @@ function ImportExportButtons({
         <Download size={11} /> Xuất
       </button>
     </>
+  );
+}
+
+interface EarningsDelta {
+  attackPct?: number;
+  attackFlat?: number;
+  ignoreDefFlat?: number;
+  critFlat?: number;
+  critRatePct?: number;
+  critDmgPct?: number;
+  leaderRestrainedPct?: number;
+  schoolRestrainedPct?: number;
+  bonusDmgPct?: number;
+}
+
+interface InternalEntryDef {
+  id: string;
+  label: string;
+  tooltip: string;
+  tiers: [number, number, number, number];
+  modeOnly?: 'pve' | 'pvp';
+  toDelta: (val: number) => EarningsDelta;
+}
+
+const INTERNAL_ENTRY_DEFS: InternalEntryDef[] = [
+  { id: 'season-pct', label: 'Mùa giải / Tăng Sát Thương %', tooltip: 'Tăng trực tiếp % Sát Thương tổng (dòng đặc trưng mùa giải trên nội công).', tiers: [1.8, 1.8, 1.8, 1.8], toDelta: v => ({ bonusDmgPct: v }) },
+  { id: 'power-gas', label: 'Sức Mạnh / Khí Hải', tooltip: 'Mỗi +1 điểm quy đổi thành +2.5 Tấn Công và +1.0 Phá Phòng.', tiers: [14, 16, 18, 20], toDelta: v => ({ attackFlat: v * 2.5, ignoreDefFlat: v * 1.0 }) },
+  { id: 'body-tech', label: 'Thân Pháp', tooltip: 'Mỗi +1 điểm quy đổi thành +6.0 Hội Tâm và +2.0 Kháng Hội Tâm.', tiers: [14, 16, 18, 20], toDelta: v => ({ critFlat: v * 6.0 }) },
+  { id: 'attack', label: 'Tấn Công', tooltip: 'Cộng thẳng vào Tấn Công nhân vật (được nhân thêm bởi các buff % Tấn Công).', tiers: [51, 55, 60, 64], toDelta: v => ({ attackFlat: v }) },
+  { id: 'attack-max-min', label: 'Tấn Công tối đa / tối thiểu', tooltip: 'Tăng biên độ Tấn Công tối đa hoặc tối thiểu; trung bình tương đương +0.5× giá trị vào Tấn Công thực.', tiers: [57, 60, 66, 70], toDelta: v => ({ attackFlat: v * 0.5 }) },
+  { id: 'ignore-def', label: 'Phá Phòng', tooltip: 'Trừ trực tiếp vào Phòng Ngự thực của mục tiêu, giúp tăng tỷ lệ Xuyên thủ (tối đa 100%).', tiers: [51, 55, 60, 64], toDelta: v => ({ ignoreDefFlat: v }) },
+  { id: 'crit', label: 'Hội Tâm', tooltip: 'Tăng xác suất nổ Hội Tâm (chí mạng) sau khi trừ Kháng Hội Tâm của mục tiêu (giới hạn 5%–100%).', tiers: [101, 111, 119, 129], toDelta: v => ({ critFlat: v }) },
+  { id: 'leader-pct', label: 'Khắc Chế Thủ Lĩnh %', tooltip: 'Nhân trực tiếp % sát thương gây lên Boss / Thủ Lĩnh trong phó bản PVE.', tiers: [0.9, 1.0, 1.1, 1.2], modeOnly: 'pve', toDelta: v => ({ leaderRestrainedPct: v }) },
+  { id: 'school-pct', label: 'Khắc Chế Lưu Phái %', tooltip: 'Tăng % Khắc Chế Lưu Phái trong PVP (phần ròng sau khi trừ % Chống Đỡ địch, giới hạn −35% đến +30%).', tiers: [0.9, 1.0, 1.1, 1.2], modeOnly: 'pvp', toDelta: v => ({ schoolRestrainedPct: v }) },
+  { id: 'bone', label: 'Căn Cốt', tooltip: 'Mỗi +1 điểm quy đổi thành +115 Khí Huyết tối đa, +1.0 Tấn Công và +0.25 Hồi Khí Huyết.', tiers: [14, 16, 18, 20], toDelta: v => ({ attackFlat: v * 1.0 }) },
+  { id: 'endurance', label: 'Sức Bền', tooltip: 'Mỗi +1 điểm quy đổi thành +2.75 Phòng Ngự và +1.0 Tấn Công.', tiers: [14, 16, 18, 20], toDelta: v => ({ attackFlat: v * 1.0 }) },
+];
+
+function negateDelta(d: EarningsDelta): EarningsDelta {
+  return {
+    attackPct: d.attackPct ? -d.attackPct : undefined,
+    attackFlat: d.attackFlat ? -d.attackFlat : undefined,
+    ignoreDefFlat: d.ignoreDefFlat ? -d.ignoreDefFlat : undefined,
+    critFlat: d.critFlat ? -d.critFlat : undefined,
+    critRatePct: d.critRatePct ? -d.critRatePct : undefined,
+    critDmgPct: d.critDmgPct ? -d.critDmgPct : undefined,
+    leaderRestrainedPct: d.leaderRestrainedPct ? -d.leaderRestrainedPct : undefined,
+    schoolRestrainedPct: d.schoolRestrainedPct ? -d.schoolRestrainedPct : undefined,
+    bonusDmgPct: d.bonusDmgPct ? -d.bonusDmgPct : undefined,
+  };
+}
+
+function addDeltas(a: EarningsDelta, b: EarningsDelta): EarningsDelta {
+  return {
+    attackPct: (a.attackPct ?? 0) + (b.attackPct ?? 0),
+    attackFlat: (a.attackFlat ?? 0) + (b.attackFlat ?? 0),
+    ignoreDefFlat: (a.ignoreDefFlat ?? 0) + (b.ignoreDefFlat ?? 0),
+    critFlat: (a.critFlat ?? 0) + (b.critFlat ?? 0),
+    critRatePct: (a.critRatePct ?? 0) + (b.critRatePct ?? 0),
+    critDmgPct: (a.critDmgPct ?? 0) + (b.critDmgPct ?? 0),
+    leaderRestrainedPct: (a.leaderRestrainedPct ?? 0) + (b.leaderRestrainedPct ?? 0),
+    schoolRestrainedPct: (a.schoolRestrainedPct ?? 0) + (b.schoolRestrainedPct ?? 0),
+    bonusDmgPct: (a.bonusDmgPct ?? 0) + (b.bonusDmgPct ?? 0),
+  };
+}
+
+function InternalSkillEarningsPanels({
+  mode,
+  selectedInternalIds,
+  selectedLingYunIds,
+  baseDamage,
+  calcDamageWithDelta,
+}: {
+  mode: 'pve' | 'pvp';
+  selectedInternalIds: string[];
+  selectedLingYunIds: string[];
+  baseDamage: number;
+  calcDamageWithDelta: (delta: EarningsDelta) => number;
+}) {
+  const [showTraits, setShowTraits] = useState(true);
+  const [showEntries, setShowEntries] = useState(true);
+  const [traitSortBy, setTraitSortBy] = useState<'lingyun' | 'normal'>('lingyun');
+  const [traitSortDir, setTraitSortDir] = useState<'desc' | 'asc'>('desc');
+  const [entrySortDir, setEntrySortDir] = useState<'desc' | 'asc'>('desc');
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 8;
+
+  const traitRows = useMemo(() => {
+    const selSet = new Set(selectedInternalIds);
+    const lySet = new Set(selectedLingYunIds);
+
+    const hasRelevantStat = (st: InternalSkillPreset['normal']) => {
+      const atk = st.attackPct ?? 0;
+      const cr = st.critRatePct ?? 0;
+      const cd = st.critDmgPct ?? 0;
+      const bonus = (st.bonusDmgPct ?? 0) + (mode === 'pvp' ? st.pvpBonusDmgPct ?? 0 : 0);
+      const res = mode === 'pve' ? st.leaderRestrainedPct ?? 0 : st.schoolRestrainedPct ?? 0;
+      return atk !== 0 || cr !== 0 || cd !== 0 || bonus !== 0 || res !== 0;
+    };
+
+    const rows = INTERNAL_SKILL_PRESETS.filter(
+      sk => hasRelevantStat(sk.normal) || hasRelevantStat(sk.lingYun)
+    ).map(sk => {
+      const toD = (st: InternalSkillPreset['normal']): EarningsDelta => ({
+        attackPct: st.attackPct,
+        critRatePct: st.critRatePct,
+        critDmgPct: st.critDmgPct,
+        leaderRestrainedPct: mode === 'pve' ? st.leaderRestrainedPct : undefined,
+        schoolRestrainedPct: mode === 'pvp' ? st.schoolRestrainedPct : undefined,
+        bonusDmgPct: (st.bonusDmgPct ?? 0) + (mode === 'pvp' ? st.pvpBonusDmgPct ?? 0 : 0),
+      });
+      const isSelected = selSet.has(sk.id);
+      const isLingYun = isSelected && lySet.has(sk.id);
+      const normalD = toD(sk.normal);
+      const lingYunD = toD(sk.lingYun);
+
+      // Nếu nội công đang được đeo, tính lợi ích thực so với lúc THÁO nó ra (tránh cộng chồng 2 lần)
+      const removeCurrent = isSelected ? negateDelta(isLingYun ? lingYunD : normalD) : {};
+      const baseline = isSelected ? calcDamageWithDelta(removeCurrent) : baseDamage;
+      const normalPct =
+        baseline > 0 ? (calcDamageWithDelta(addDeltas(removeCurrent, normalD)) / baseline - 1) * 100 : 0;
+      const lingYunPct =
+        baseline > 0 ? (calcDamageWithDelta(addDeltas(removeCurrent, lingYunD)) / baseline - 1) * 100 : 0;
+
+      return {
+        id: sk.id,
+        label: sk.label,
+        effectLabel: mode === 'pvp' && sk.pvpEffectLabel ? sk.pvpEffectLabel : sk.effectLabel,
+        imageUrl: sk.imageUrl,
+        normalPct,
+        lingYunPct,
+        isSelected,
+        isLingYun,
+      };
+    });
+
+    rows.sort((a, b) => {
+      const valA = traitSortBy === 'lingyun' ? a.lingYunPct : a.normalPct;
+      const valB = traitSortBy === 'lingyun' ? b.lingYunPct : b.normalPct;
+      return traitSortDir === 'desc' ? valB - valA : valA - valB;
+    });
+    return rows;
+  }, [mode, selectedInternalIds, selectedLingYunIds, baseDamage, calcDamageWithDelta, traitSortBy, traitSortDir]);
+
+  const maxNormalPct = Math.max(0.01, ...traitRows.map(r => Math.max(0, r.normalPct)));
+  const maxLingYunPct = Math.max(0.01, ...traitRows.map(r => Math.max(0, r.lingYunPct)));
+  const totalPages = Math.max(1, Math.ceil(traitRows.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pagedRows = traitRows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  const entryRows = useMemo(() => {
+    const rows = INTERNAL_ENTRY_DEFS.filter(def => !def.modeOnly || def.modeOnly === mode).map(def => {
+      const tierGains = def.tiers.map(val => ({
+        val,
+        pct: baseDamage > 0 ? (calcDamageWithDelta(def.toDelta(val)) / baseDamage - 1) * 100 : 0,
+      }));
+      return {
+        id: def.id,
+        label: def.label,
+        tooltip: def.tooltip,
+        tierGains,
+        maxTierPct: tierGains[tierGains.length - 1]?.pct ?? 0,
+      };
+    });
+    rows.sort((a, b) =>
+      entrySortDir === 'desc' ? b.maxTierPct - a.maxTierPct : a.maxTierPct - b.maxTierPct
+    );
+    return rows;
+  }, [mode, baseDamage, calcDamageWithDelta, entrySortDir]);
+
+  const maxEntryTierPct = useMemo(() => {
+    const maxes = [0.01, 0.01, 0.01, 0.01];
+    for (const row of entryRows) {
+      row.tierGains.forEach((tg, i) => {
+        if (tg.pct > maxes[i]) maxes[i] = tg.pct;
+      });
+    }
+    return maxes;
+  }, [entryRows]);
+
+  return (
+    <div className="space-y-5">
+      {/* 1. Lợi ích đặc tính nội công */}
+      <div
+        className="rounded-2xl border shadow-sm overflow-hidden"
+        style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+      >
+        <button
+          type="button"
+          onClick={() => setShowTraits(v => !v)}
+          className="w-full px-5 py-3.5 flex items-center justify-between gap-2 cursor-pointer"
+        >
+          <div className="flex items-center gap-2">
+            <Flame size={15} style={{ color: '#dc2626' }} />
+            <span className="text-xs font-black uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>
+              Lợi ích đặc tính nội công ({mode === 'pve' ? 'PVE' : 'PVP'})
+            </span>
+          </div>
+          <motion.span
+            animate={{ rotate: showTraits ? 180 : 0 }}
+            transition={{ duration: 0.18 }}
+            className="flex"
+            style={{ color: 'var(--text-3)' }}
+          >
+            <ChevronDown size={16} />
+          </motion.span>
+        </button>
+
+        <AnimatePresence initial={false}>
+          {showTraits && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              style={{ overflow: 'hidden' }}
+            >
+              <div className="px-5 pb-4 pt-1 border-t overflow-x-auto space-y-2" style={{ borderColor: 'var(--border)' }}>
+                <table className="w-full text-sm min-w-[540px]">
+                  <thead>
+                    <tr className="text-xs font-bold border-b" style={{ color: 'var(--text-3)', borderColor: 'var(--border)' }}>
+                      <th className="text-left py-2.5 pr-4 w-[34%]">Tên nội công</th>
+                      <th className="text-left py-2.5 pr-4 w-[33%]">Lợi ích đặc tính</th>
+                      <th className="text-left py-2.5 w-[33%]">Lợi ích đặc tính Linh Vận</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pagedRows.map(row => {
+                      const nW = clamp((Math.max(0, row.normalPct) / maxNormalPct) * 100, 0, 100);
+                      const lW = clamp((Math.max(0, row.lingYunPct) / maxLingYunPct) * 100, 0, 100);
+                      return (
+                        <tr
+                          key={row.id}
+                          className="border-b last:border-b-0"
+                          style={{ borderColor: 'var(--border)' }}
+                        >
+                          <td className="py-2.5 pr-4">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <img
+                                src={row.imageUrl}
+                                alt={row.label}
+                                className="w-7 h-7 rounded-md object-cover shrink-0 border"
+                                style={{
+                                  borderColor: row.isLingYun ? 'rgba(220,38,38,0.55)' : row.isSelected ? 'rgba(22,163,74,0.50)' : 'var(--border)',
+                                }}
+                              />
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-xs font-bold truncate" style={{ color: 'var(--text-1)' }}>
+                                    {row.label}
+                                  </span>
+                                  {row.isSelected && (
+                                    <span
+                                      className="text-[9.5px] font-extrabold px-1.5 py-0.5 rounded leading-none shrink-0"
+                                      style={{
+                                        backgroundColor: row.isLingYun ? 'rgba(220,38,38,0.14)' : 'rgba(22,163,74,0.14)',
+                                        color: row.isLingYun ? '#dc2626' : '#15803d',
+                                      }}
+                                    >
+                                      {row.isLingYun ? 'Linh Vận' : 'Đang dùng'}
+                                    </span>
+                                  )}
+                                </div>
+                                <div
+                                  className="text-[10.5px] leading-snug"
+                                  style={{ color: 'var(--text-3)' }}
+                                >
+                                  {row.effectLabel}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-2.5 pr-4">
+                            <div className="space-y-1">
+                              <div
+                                className="text-xs font-extrabold"
+                                style={{ color: row.normalPct < 0 ? '#dc2626' : 'var(--text-1)', fontVariantNumeric: 'tabular-nums' }}
+                              >
+                                {row.normalPct >= 0 ? `${row.normalPct.toFixed(2)}%` : `${row.normalPct.toFixed(2)}%`}
+                              </div>
+                              <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ backgroundColor: 'rgba(22,163,74,0.14)' }}>
+                                <div
+                                  className="h-full rounded-full transition-all duration-300"
+                                  style={{ width: `${nW}%`, backgroundColor: '#16a34a' }}
+                                />
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-2.5">
+                            <div className="space-y-1">
+                              <div
+                                className="text-xs font-extrabold"
+                                style={{ color: 'var(--text-1)', fontVariantNumeric: 'tabular-nums' }}
+                              >
+                                {row.lingYunPct.toFixed(2)}%
+                              </div>
+                              <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ backgroundColor: 'rgba(220,38,38,0.14)' }}>
+                                <div
+                                  className="h-full rounded-full transition-all duration-300"
+                                  style={{ width: `${lW}%`, backgroundColor: '#dc2626' }}
+                                />
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t text-xs" style={{ borderColor: 'var(--border)', color: 'var(--text-2)' }}>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span className="font-semibold mr-1" style={{ color: 'var(--text-3)' }}>Sắp xếp theo:</span>
+                    <button
+                      type="button"
+                      onClick={() => { setTraitSortBy('normal'); setPage(1); }}
+                      className="px-2 py-1 rounded-lg border font-bold cursor-pointer transition-colors"
+                      style={{
+                        backgroundColor: traitSortBy === 'normal' ? 'rgba(22,163,74,0.10)' : 'var(--bg-sunken)',
+                        borderColor: traitSortBy === 'normal' ? 'rgba(22,163,74,0.40)' : 'var(--border)',
+                        color: traitSortBy === 'normal' ? '#15803d' : 'var(--text-2)',
+                      }}
+                    >
+                      Đặc tính
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setTraitSortBy('lingyun'); setPage(1); }}
+                      className="px-2 py-1 rounded-lg border font-bold cursor-pointer transition-colors"
+                      style={{
+                        backgroundColor: traitSortBy === 'lingyun' ? 'rgba(220,38,38,0.10)' : 'var(--bg-sunken)',
+                        borderColor: traitSortBy === 'lingyun' ? 'rgba(220,38,38,0.40)' : 'var(--border)',
+                        color: traitSortBy === 'lingyun' ? '#dc2626' : 'var(--text-2)',
+                      }}
+                    >
+                      Linh Vận
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setTraitSortDir(d => (d === 'desc' ? 'asc' : 'desc')); setPage(1); }}
+                      className="px-2.5 py-1 rounded-lg border font-bold cursor-pointer transition-colors"
+                      style={{
+                        backgroundColor: 'var(--bg-sunken)',
+                        borderColor: 'var(--border)',
+                        color: 'var(--text-1)',
+                      }}
+                    >
+                      {traitSortDir === 'desc' ? 'Giảm dần ↓' : 'Tăng dần ↑'}
+                    </button>
+                  </div>
+
+                  {totalPages > 1 && (
+                    <div className="flex items-center gap-2">
+                      <span style={{ color: 'var(--text-3)' }}>
+                        {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(safePage * PAGE_SIZE, traitRows.length)} / {traitRows.length} mục
+                      </span>
+                      <button
+                        type="button"
+                        disabled={safePage <= 1}
+                        onClick={() => setPage(p => Math.max(1, p - 1))}
+                        className="px-2.5 py-1 rounded-lg border font-bold cursor-pointer disabled:opacity-35 disabled:cursor-default"
+                        style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)' }}
+                      >
+                        Trước
+                      </button>
+                      <button
+                        type="button"
+                        disabled={safePage >= totalPages}
+                        onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                        className="px-2.5 py-1 rounded-lg border font-bold cursor-pointer disabled:opacity-35 disabled:cursor-default"
+                        style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)' }}
+                      >
+                        Sau
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* 2. Lợi ích dòng nội công */}
+      <div
+        className="rounded-2xl border shadow-sm overflow-hidden"
+        style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+      >
+        <button
+          type="button"
+          onClick={() => setShowEntries(v => !v)}
+          className="w-full px-5 py-3.5 flex items-center justify-between gap-2 cursor-pointer"
+        >
+          <div className="flex items-center gap-2">
+            <Swords size={15} style={{ color: '#1e40af' }} />
+            <span className="text-xs font-black uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>
+              Lợi ích dòng nội công ({mode === 'pve' ? 'PVE' : 'PVP'})
+            </span>
+          </div>
+          <motion.span
+            animate={{ rotate: showEntries ? 180 : 0 }}
+            transition={{ duration: 0.18 }}
+            className="flex"
+            style={{ color: 'var(--text-3)' }}
+          >
+            <ChevronDown size={16} />
+          </motion.span>
+        </button>
+
+        <AnimatePresence initial={false}>
+          {showEntries && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              style={{ overflow: 'hidden' }}
+            >
+              <div className="px-5 pb-4 pt-1 border-t overflow-x-auto space-y-2" style={{ borderColor: 'var(--border)' }}>
+                <table className="w-full text-sm min-w-[660px]">
+                  <thead>
+                    <tr className="text-xs font-bold border-b" style={{ color: 'var(--text-3)', borderColor: 'var(--border)' }}>
+                      <th className="text-left py-2.5 pr-4 w-[24%]">Dòng</th>
+                      <th className="text-left py-2.5 pr-3 w-[19%]">Mốc 1 (Thấp)</th>
+                      <th className="text-left py-2.5 pr-3 w-[19%]">Mốc 2 (Trung bình)</th>
+                      <th className="text-left py-2.5 pr-3 w-[19%]">Mốc 3 (Khá)</th>
+                      <th className="text-left py-2.5 w-[19%]">Mốc 4 (Cao)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {entryRows.map(row => (
+                      <tr key={row.id} className="border-b last:border-b-0" style={{ borderColor: 'var(--border)' }}>
+                        <td className="py-2.5 pr-4 text-xs font-bold" style={{ color: 'var(--text-1)' }}>
+                          <span className="inline-flex items-center gap-1.5">
+                            <span>{row.label}</span>
+                            <HelpTooltip text={row.tooltip} />
+                          </span>
+                        </td>
+                        {row.tierGains.map((tg, idx) => {
+                          const w = clamp((Math.max(0, tg.pct) / maxEntryTierPct[idx]) * 100, 0, 100);
+                          return (
+                            <td key={idx} className={`py-2.5 ${idx < 3 ? 'pr-3' : ''}`}>
+                              <div className="space-y-1">
+                                <div
+                                  className="text-xs font-extrabold whitespace-nowrap"
+                                  style={{ color: 'var(--text-1)', fontVariantNumeric: 'tabular-nums' }}
+                                >
+                                  {fmtNum(tg.val, 1)}{' '}
+                                  <span style={{ color: tg.pct > 0 ? '#dc2626' : 'var(--text-3)' }}>
+                                    ({tg.pct > 0 ? `${tg.pct.toFixed(2)}%` : '0.00%'})
+                                  </span>
+                                </div>
+                                <div className="h-1.5 w-full rounded-full overflow-hidden" style={{ backgroundColor: 'rgba(220,38,38,0.12)' }}>
+                                  <div
+                                    className="h-full rounded-full transition-all duration-300"
+                                    style={{ width: `${w}%`, backgroundColor: '#dc2626' }}
+                                  />
+                                </div>
+                              </div>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+
+                <div className="flex flex-wrap items-center justify-end gap-1.5 pt-3 border-t text-[11px]" style={{ borderColor: 'var(--border)' }}>
+                  <span className="font-semibold mr-1" style={{ color: 'var(--text-3)' }}>Thứ tự dòng:</span>
+                  <button
+                    type="button"
+                    onClick={() => setEntrySortDir('desc')}
+                    className="px-2.5 py-1 rounded-lg border font-bold cursor-pointer transition-colors"
+                    style={{
+                      backgroundColor: entrySortDir === 'desc' ? 'rgba(30,64,175,0.10)' : 'var(--bg-sunken)',
+                      borderColor: entrySortDir === 'desc' ? 'rgba(30,64,175,0.40)' : 'var(--border)',
+                      color: entrySortDir === 'desc' ? '#1e40af' : 'var(--text-2)',
+                    }}
+                  >
+                    Giảm dần ↓
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEntrySortDir('asc')}
+                    className="px-2.5 py-1 rounded-lg border font-bold cursor-pointer transition-colors"
+                    style={{
+                      backgroundColor: entrySortDir === 'asc' ? 'rgba(30,64,175,0.10)' : 'var(--bg-sunken)',
+                      borderColor: entrySortDir === 'asc' ? 'rgba(30,64,175,0.40)' : 'var(--border)',
+                      color: entrySortDir === 'asc' ? '#1e40af' : 'var(--text-2)',
+                    }}
+                  >
+                    Tăng dần ↑
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
   );
 }
 
@@ -2655,6 +3166,45 @@ function PveCalculatorTab() {
         selectedSchoolId={selectedSchoolId}
       />
 
+      {/* Lợi ích đặc tính nội công & Lợi ích dòng nội công (PVE) */}
+      <InternalSkillEarningsPanels
+        mode="pve"
+        selectedInternalIds={extra.selectedInternalSkills}
+        selectedLingYunIds={extra.selectedLingYunSkills}
+        baseDamage={result.finalDamage}
+        calcDamageWithDelta={delta => {
+          const gradeCoeff = 8 * (p.level - 75) - 2;
+          const nAtkPct = totalAtkPct + (delta.attackPct ?? 0);
+          const nAtk = (p.attack + extraBuff.attackFlat + (delta.attackFlat ?? 0)) * (1 + nAtkPct / 100);
+          const nIgnore = p.ignoreDefense + extraBuff.ignoreDefFlat + (delta.ignoreDefFlat ?? 0);
+          const nCrit = (p.criticalStrike + extraBuff.critFlat + (delta.critFlat ?? 0)) * (1 + totalCritPct / 100);
+          const nCritRatePct = p.criticalStrikeRatePct + extraBuff.critRatePct + (delta.critRatePct ?? 0);
+          const nCritHarm = p.criticalStrikeHarmPct + extraBuff.critDmgPct + (delta.critDmgPct ?? 0);
+          const nLeaderPct = p.leaderRestrainedPct + totalLeaderPct + (delta.leaderRestrainedPct ?? 0);
+          const nBonusDmgPct = p.bonusDmgPct + totalBonusDmgPct + (delta.bonusDmgPct ?? 0);
+          const nSpeedPct = p.attackSpeedPct + totalSpeedPct;
+
+          const nRemainDef = Math.max(0, result.realDef - nIgnore);
+          const nPen = 1 - Math.min(0.8, nRemainDef / (nRemainDef + PVE_DEF_COEFF));
+          const nCritRate = clamp(
+            1 / (1 + Math.exp(1 - (nCrit - p.bossCritResist) / PVE_CRIT_COEFF)) +
+              nCritRatePct / 100,
+            0.05,
+            1
+          );
+          const nBase =
+            (gradeCoeff + nAtk + p.leaderRestrained + p.skillEnhancement - p.bossResist) * nPen;
+          const nCritMult = 1 + nCritRate * (nCritHarm / 100 - 1);
+          return (
+            Math.max(0, nBase) *
+            nCritMult *
+            (1 + nLeaderPct / 100) *
+            (1 + nBonusDmgPct / 100) *
+            (1 + (nSpeedPct / 100) * 0.5)
+          );
+        }}
+      />
+
       {/* Formula Reference Card */}
       <div
         className="rounded-2xl border p-5 space-y-2.5 shadow-sm text-[13px] leading-relaxed"
@@ -3043,6 +3593,42 @@ function PvpCalculatorTab() {
         showExtra={showExtra}
         setShowExtra={setShowExtra}
         selectedSchoolId={selectedSchoolId}
+      />
+
+      {/* Lợi ích đặc tính nội công & Lợi ích dòng nội công (PVP) */}
+      <InternalSkillEarningsPanels
+        mode="pvp"
+        selectedInternalIds={extra.selectedInternalSkills}
+        selectedLingYunIds={extra.selectedLingYunSkills}
+        baseDamage={result.expectation}
+        calcDamageWithDelta={delta => {
+          const gradeCoeff = 8 * (p.level - 75) - 2;
+          const nAtkPct = totalAtkPct + (delta.attackPct ?? 0);
+          const nAtk = (p.attack + extraBuff.attackFlat + (delta.attackFlat ?? 0)) * (1 + nAtkPct / 100);
+          const nIgnore = p.ignoreDefense + extraBuff.ignoreDefFlat + (delta.ignoreDefFlat ?? 0);
+          const nCrit = (p.criticalStrike + extraBuff.critFlat + (delta.critFlat ?? 0)) * (1 + totalCritPct / 100);
+          const nCritRatePct = p.criticalStrikeRatePct + extraBuff.critRatePct + (delta.critRatePct ?? 0);
+          const nCritHarm = p.criticalStrikeHarmPct + extraBuff.critDmgPct + (delta.critDmgPct ?? 0);
+          const nSchoolRestrainedPct = p.schoolRestrainedPct + totalSchoolRestrainedPct + (delta.schoolRestrainedPct ?? 0);
+          const nBonusDmgPct = totalBonusDmgPct + (delta.bonusDmgPct ?? 0);
+          const nSpeedPct = schoolBuff.attackSpeedPct ?? 0;
+
+          const nRemainDef = Math.max(0, result.realDef - nIgnore);
+          const nPen = 1 - Math.min(0.8, nRemainDef / (nRemainDef + PVP_DEF_COEFF));
+          const nCritRate = clamp(
+            1 / (1 + Math.exp(1 - (nCrit - p.targetCritResist) / PVP_CRIT_COEFF)) +
+              nCritRatePct / 100,
+            0.05,
+            1
+          );
+          const nSchoolPct = clamp((nSchoolRestrainedPct - p.targetSchoolResistPct) / 100, -0.35, 0.30);
+          const nCritMult = Math.max((nCritHarm - p.targetCritDmgResistPct) / 100, 1.35);
+          const dmgReduce = Math.max(0, p.targetSkillDmgReducePct / 100);
+          const nAtkDmg =
+            (gradeCoeff + nAtk + p.schoolRestrained - p.targetSchoolResist + p.skillEnhancement) * nPen;
+          const nD = Math.max(0, nAtkDmg) * (1 + nSchoolPct) * (1 - dmgReduce) * (1 + nBonusDmgPct / 100);
+          return nD * (1 + nCritRate * (nCritMult - 1)) * (1 + (nSpeedPct / 100) * 0.5);
+        }}
       />
 
       {/* Formula Reference Card */}
