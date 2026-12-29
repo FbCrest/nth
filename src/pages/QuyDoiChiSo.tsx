@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   Plus, Trash2, ArrowLeftRight, BookOpen, Swords, Shield,
   ChevronDown, Check, Flame, RotateCcw, ListFilter, HelpCircle,
+  Download, Upload,
 } from 'lucide-react';
 
 // ── Shared Types & Helpers ───────────────────────────────────────────────────
@@ -340,12 +341,56 @@ const fadeUp = {
   }),
 };
 
+const STORAGE_KEYS = {
+  basic: 'nth_quydoi_basic_v1',
+  pve: 'nth_quydoi_pve_v1',
+  pvp: 'nth_quydoi_pvp_v1',
+} as const;
+
+function readCache<T>(key: string): Partial<T> | null {
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Partial<T>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCache(key: string, value: unknown): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota or privacy-mode errors
+  }
+}
+
 // ── Tab 1: Quy Đổi Cơ Bản ────────────────────────────────────────────────────
 let _rowUid = 10;
 
 function BasicConverterTab() {
-  const [sideA, setSideA] = useState<StatRow[]>([{ id: 1, key: 'khi_hai', value: 45 }]);
-  const [sideB, setSideB] = useState<StatRow[]>([{ id: 2, key: 'than_phap', value: 45 }]);
+  const [sideA, setSideA] = useState<StatRow[]>(() => {
+    const cached = readCache<{ sideA?: StatRow[] }>(STORAGE_KEYS.basic);
+    return Array.isArray(cached?.sideA) && cached.sideA.length > 0
+      ? cached.sideA
+      : [{ id: 1, key: 'khi_hai', value: 45 }];
+  });
+  const [sideB, setSideB] = useState<StatRow[]>(() => {
+    const cached = readCache<{ sideB?: StatRow[] }>(STORAGE_KEYS.basic);
+    return Array.isArray(cached?.sideB) && cached.sideB.length > 0
+      ? cached.sideB
+      : [{ id: 2, key: 'than_phap', value: 45 }];
+  });
+
+  useEffect(() => {
+    writeCache(STORAGE_KEYS.basic, { sideA, sideB });
+  }, [sideA, sideB]);
+
+  useEffect(() => {
+    const maxId = Math.max(10, ...sideA.map(r => r.id), ...sideB.map(r => r.id));
+    if (maxId > _rowUid) _rowUid = maxId;
+  }, [sideA, sideB]);
 
   const derivedA = useMemo(() => calcDerived(sideA), [sideA]);
   const derivedB = useMemo(() => calcDerived(sideB), [sideB]);
@@ -2034,13 +2079,181 @@ function MarginalCompareBox({
   );
 }
 
+function SelectedInternalSummary({
+  selectedIds,
+  lingYunIds,
+}: {
+  selectedIds: string[];
+  lingYunIds: string[];
+}) {
+  if (selectedIds.length === 0) return null;
+  const skills = INTERNAL_SKILL_PRESETS.filter(sk => selectedIds.includes(sk.id));
+  const lySet = new Set(lingYunIds);
+  const lyCount = skills.filter(sk => lySet.has(sk.id)).length;
+
+  return (
+    <div
+      className="pt-2.5 border-t flex flex-wrap items-center justify-between gap-2"
+      style={{ borderColor: 'var(--border)' }}
+    >
+      <div className="flex flex-wrap items-center gap-1.5">
+        {skills.map(sk => {
+          const isLY = lySet.has(sk.id);
+          return (
+            <span
+              key={sk.id}
+              title={isLY ? `${sk.label} (Linh Vận)` : sk.label}
+              className="relative inline-flex rounded-lg p-0.5 border"
+              style={{
+                backgroundColor: isLY ? 'rgba(124,58,237,0.12)' : 'var(--bg-card)',
+                borderColor: isLY ? 'rgba(124,58,237,0.55)' : 'var(--border)',
+              }}
+            >
+              <img
+                src={sk.imageUrl}
+                alt={sk.label}
+                className="w-6 h-6 rounded-md object-cover"
+              />
+              {isLY && (
+                <span
+                  className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full border"
+                  style={{ backgroundColor: '#7c3aed', borderColor: 'var(--bg-card)' }}
+                />
+              )}
+            </span>
+          );
+        })}
+      </div>
+      <div className="flex items-center gap-1.5 text-[11px] font-bold shrink-0">
+        <span style={{ color: 'var(--text-3)' }}>
+          {skills.length} nội công
+        </span>
+        <span
+          className="px-1.5 py-0.5 rounded-md leading-none"
+          style={{
+            backgroundColor: lyCount > 0 ? 'rgba(124,58,237,0.14)' : 'var(--bg-card)',
+            color: lyCount > 0 ? '#6d28d9' : 'var(--text-3)',
+          }}
+        >
+          Linh Vận: {lyCount}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function ImportExportButtons({
+  filename,
+  getData,
+  onImport,
+}: {
+  filename: string;
+  getData: () => unknown;
+  onImport: (data: Record<string, unknown>) => void;
+}) {
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const handleExport = () => {
+    const json = JSON.stringify(getData(), null, 2);
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        if (parsed && typeof parsed === 'object') {
+          onImport(parsed as Record<string, unknown>);
+        } else {
+          alert('File JSON không hợp lệ.');
+        }
+      } catch {
+        alert('Không thể đọc file JSON. Vui lòng kiểm tra lại định dạng.');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  return (
+    <>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="application/json,.json"
+        onChange={handleFileChange}
+        className="hidden"
+      />
+      <button
+        type="button"
+        onClick={() => fileRef.current?.click()}
+        title="Nhập dữ liệu từ file JSON đã lưu"
+        className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer border transition-colors"
+        style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
+      >
+        <Upload size={11} /> Nhập
+      </button>
+      <button
+        type="button"
+        onClick={handleExport}
+        title="Xuất dữ liệu đã nhập ra file JSON"
+        className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer border transition-colors"
+        style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
+      >
+        <Download size={11} /> Xuất
+      </button>
+    </>
+  );
+}
+
 function PveCalculatorTab() {
-  const [p, setP] = useState(DEFAULT_PVE);
-  const [extra, setExtra] = useState<ExtraStats>(DEFAULT_EXTRA);
-  const [showExtra, setShowExtra] = useState(true);
-  const [compareDeltas, setCompareDeltas] = useState<CompareDeltas>(DEFAULT_COMPARE_DELTAS);
-  const [selectedBossId, setSelectedBossId] = useState(BOSS_PRESETS[0].id);
-  const [selectedSchoolId, setSelectedSchoolId] = useState('none');
+  const [cachedPve] = useState(() =>
+    readCache<{
+      p?: Partial<typeof DEFAULT_PVE>;
+      extra?: Partial<ExtraStats>;
+      showExtra?: boolean;
+      compareDeltas?: Partial<CompareDeltas>;
+      selectedBossId?: string;
+      selectedSchoolId?: string;
+    }>(STORAGE_KEYS.pve)
+  );
+  const [p, setP] = useState(() => ({ ...DEFAULT_PVE, ...(cachedPve?.p ?? {}) }));
+  const [extra, setExtra] = useState<ExtraStats>(() => ({ ...DEFAULT_EXTRA, ...(cachedPve?.extra ?? {}) }));
+  const [showExtra, setShowExtra] = useState(() =>
+    typeof cachedPve?.showExtra === 'boolean' ? cachedPve.showExtra : true
+  );
+  const [compareDeltas, setCompareDeltas] = useState<CompareDeltas>(() => ({
+    ...DEFAULT_COMPARE_DELTAS,
+    ...(cachedPve?.compareDeltas ?? {}),
+  }));
+  const [selectedBossId, setSelectedBossId] = useState(() =>
+    typeof cachedPve?.selectedBossId === 'string' ? cachedPve.selectedBossId : BOSS_PRESETS[0].id
+  );
+  const [selectedSchoolId, setSelectedSchoolId] = useState(() =>
+    typeof cachedPve?.selectedSchoolId === 'string' ? cachedPve.selectedSchoolId : 'none'
+  );
+
+  useEffect(() => {
+    writeCache(STORAGE_KEYS.pve, {
+      p,
+      extra,
+      showExtra,
+      compareDeltas,
+      selectedBossId,
+      selectedSchoolId,
+    });
+  }, [p, extra, showExtra, compareDeltas, selectedBossId, selectedSchoolId]);
   const set = <K extends keyof typeof DEFAULT_PVE>(k: K, v: number) =>
     setP(prev => ({ ...prev, [k]: v }));
   const setEx = <K extends keyof ExtraStats>(k: K, v: ExtraStats[K]) =>
@@ -2175,21 +2388,48 @@ function PveCalculatorTab() {
           className="rounded-2xl border p-5 space-y-4 shadow-sm"
           style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
         >
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Flame size={15} style={{ color: '#dc2626' }} />
               <span className="text-xs font-black uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>
                 Chỉ số nhân vật (PVE)
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => { setP(DEFAULT_PVE); setExtra(DEFAULT_EXTRA); setSelectedSchoolId('none'); }}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer border"
-              style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
-            >
-              <RotateCcw size={11} /> Mặc định
-            </button>
+            <div className="flex items-center gap-1.5">
+              <ImportExportButtons
+                filename={`nth-pve-${selectedSchoolId || 'build'}.json`}
+                getData={() => ({
+                  version: 1,
+                  mode: 'pve',
+                  p,
+                  extra,
+                  selectedSchoolId,
+                  selectedBossId,
+                  compareDeltas,
+                })}
+                onImport={data => {
+                  if (data.p && typeof data.p === 'object') {
+                    setP(prev => ({ ...prev, ...(data.p as Partial<typeof DEFAULT_PVE>) }));
+                  }
+                  if (data.extra && typeof data.extra === 'object') {
+                    setExtra(prev => ({ ...prev, ...(data.extra as Partial<ExtraStats>) }));
+                  }
+                  if (typeof data.selectedSchoolId === 'string') setSelectedSchoolId(data.selectedSchoolId);
+                  if (typeof data.selectedBossId === 'string') setSelectedBossId(data.selectedBossId);
+                  if (data.compareDeltas && typeof data.compareDeltas === 'object') {
+                    setCompareDeltas(prev => ({ ...prev, ...(data.compareDeltas as Partial<CompareDeltas>) }));
+                  }
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => { setP(DEFAULT_PVE); setExtra(DEFAULT_EXTRA); setSelectedSchoolId('none'); setCompareDeltas(DEFAULT_COMPARE_DELTAS); }}
+                className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer border"
+                style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
+              >
+                <RotateCcw size={11} /> Mặc định
+              </button>
+            </div>
           </div>
           <SchoolSelect value={selectedSchoolId} onChange={setSelectedSchoolId} />
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -2385,6 +2625,11 @@ function PveCalculatorTab() {
                 </div>
               ))}
             </div>
+
+            <SelectedInternalSummary
+              selectedIds={extra.selectedInternalSkills}
+              lingYunIds={extra.selectedLingYunSkills}
+            />
           </div>
         </div>
       </div>
@@ -2458,11 +2703,37 @@ const DEFAULT_PVP = {
 };
 
 function PvpCalculatorTab() {
-  const [p, setP] = useState(DEFAULT_PVP);
-  const [extra, setExtra] = useState<ExtraStats>(DEFAULT_EXTRA_PVP);
-  const [showExtra, setShowExtra] = useState(true);
-  const [compareDeltas, setCompareDeltas] = useState<CompareDeltas>(DEFAULT_COMPARE_DELTAS);
-  const [selectedSchoolId, setSelectedSchoolId] = useState('none');
+  const [cachedPvp] = useState(() =>
+    readCache<{
+      p?: Partial<typeof DEFAULT_PVP>;
+      extra?: Partial<ExtraStats>;
+      showExtra?: boolean;
+      compareDeltas?: Partial<CompareDeltas>;
+      selectedSchoolId?: string;
+    }>(STORAGE_KEYS.pvp)
+  );
+  const [p, setP] = useState(() => ({ ...DEFAULT_PVP, ...(cachedPvp?.p ?? {}) }));
+  const [extra, setExtra] = useState<ExtraStats>(() => ({ ...DEFAULT_EXTRA_PVP, ...(cachedPvp?.extra ?? {}) }));
+  const [showExtra, setShowExtra] = useState(() =>
+    typeof cachedPvp?.showExtra === 'boolean' ? cachedPvp.showExtra : true
+  );
+  const [compareDeltas, setCompareDeltas] = useState<CompareDeltas>(() => ({
+    ...DEFAULT_COMPARE_DELTAS,
+    ...(cachedPvp?.compareDeltas ?? {}),
+  }));
+  const [selectedSchoolId, setSelectedSchoolId] = useState(() =>
+    typeof cachedPvp?.selectedSchoolId === 'string' ? cachedPvp.selectedSchoolId : 'none'
+  );
+
+  useEffect(() => {
+    writeCache(STORAGE_KEYS.pvp, {
+      p,
+      extra,
+      showExtra,
+      compareDeltas,
+      selectedSchoolId,
+    });
+  }, [p, extra, showExtra, compareDeltas, selectedSchoolId]);
   const set = <K extends keyof typeof DEFAULT_PVP>(k: K, v: number) =>
     setP(prev => ({ ...prev, [k]: v }));
 
@@ -2569,21 +2840,46 @@ function PvpCalculatorTab() {
           className="rounded-2xl border p-5 space-y-4 shadow-sm"
           style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
         >
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Swords size={15} style={{ color: '#dc2626' }} />
               <span className="text-xs font-black uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>
                 Chỉ số bên tấn công (PVP)
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => { setP(DEFAULT_PVP); setExtra(DEFAULT_EXTRA_PVP); setSelectedSchoolId('none'); }}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer border"
-              style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
-            >
-              <RotateCcw size={11} /> Mặc định
-            </button>
+            <div className="flex items-center gap-1.5">
+              <ImportExportButtons
+                filename={`nth-pvp-${selectedSchoolId || 'build'}.json`}
+                getData={() => ({
+                  version: 1,
+                  mode: 'pvp',
+                  p,
+                  extra,
+                  selectedSchoolId,
+                  compareDeltas,
+                })}
+                onImport={data => {
+                  if (data.p && typeof data.p === 'object') {
+                    setP(prev => ({ ...prev, ...(data.p as Partial<typeof DEFAULT_PVP>) }));
+                  }
+                  if (data.extra && typeof data.extra === 'object') {
+                    setExtra(prev => ({ ...prev, ...(data.extra as Partial<ExtraStats>) }));
+                  }
+                  if (typeof data.selectedSchoolId === 'string') setSelectedSchoolId(data.selectedSchoolId);
+                  if (data.compareDeltas && typeof data.compareDeltas === 'object') {
+                    setCompareDeltas(prev => ({ ...prev, ...(data.compareDeltas as Partial<CompareDeltas>) }));
+                  }
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => { setP(DEFAULT_PVP); setExtra(DEFAULT_EXTRA_PVP); setSelectedSchoolId('none'); setCompareDeltas(DEFAULT_COMPARE_DELTAS); }}
+                className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer border"
+                style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
+              >
+                <RotateCcw size={11} /> Mặc định
+              </button>
+            </div>
           </div>
           <SchoolSelect value={selectedSchoolId} onChange={setSelectedSchoolId} />
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -2719,6 +3015,11 @@ function PvpCalculatorTab() {
                 <HelpTooltip text="Điểm sinh tồn (độ trâu) tương đối của đối thủ: Khí Huyết địch / (Sát thương kỳ vọng × 0.5). Số càng cao càng chịu đòn lâu." />
               </span>
             </div>
+
+            <SelectedInternalSummary
+              selectedIds={extra.selectedInternalSkills}
+              lingYunIds={extra.selectedLingYunSkills}
+            />
           </div>
         </div>
       </div>
