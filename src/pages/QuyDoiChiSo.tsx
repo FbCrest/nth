@@ -280,36 +280,111 @@ function formatSignedPct(val: number): string {
   return val > 0 ? `+${num}%` : `${num}%`;
 }
 
+function BadgeTooltip({
+  text,
+  lines,
+  isNeg,
+}: {
+  text: string;
+  lines?: string[];
+  isNeg: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const ref = useRef<HTMLSpanElement>(null);
+
+  const handleEnter = () => {
+    const el = ref.current;
+    if (!el || !lines || lines.length === 0) return;
+    const rect = el.getBoundingClientRect();
+    const halfW = 140;
+    const clampedLeft = Math.max(halfW + 12, Math.min(window.innerWidth - halfW - 12, rect.left + rect.width / 2));
+    setPos({ left: clampedLeft, top: rect.top - 8 });
+    setOpen(true);
+  };
+
+  return (
+    <span
+      ref={ref}
+      onMouseEnter={handleEnter}
+      onMouseLeave={() => setOpen(false)}
+      className="shrink-0 inline-flex items-center text-[10.5px] 2xl:text-[11px] font-extrabold px-1.5 py-0.5 rounded-md leading-none cursor-help"
+      style={{
+        backgroundColor: isNeg ? 'rgba(220,38,38,0.12)' : 'rgba(22,163,74,0.12)',
+        color: isNeg ? '#dc2626' : '#15803d',
+      }}
+    >
+      {text}
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {open && pos && lines && lines.length > 0 && (
+              <div
+                style={{
+                  position: 'fixed',
+                  left: pos.left,
+                  top: pos.top,
+                  transform: 'translate(-50%, -100%)',
+                  zIndex: 9999,
+                  pointerEvents: 'none',
+                }}
+              >
+                <motion.div
+                  initial={{ opacity: 0, y: 4, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 4, scale: 0.96 }}
+                  transition={{ duration: 0.14 }}
+                  className="w-[270px] rounded-xl border px-3 py-2.5 text-[11.5px] font-medium leading-relaxed shadow-xl space-y-1 text-left"
+                  style={{
+                    backgroundColor: 'var(--bg-card)',
+                    borderColor: 'var(--border)',
+                    color: 'var(--text-1)',
+                    boxShadow: '0 12px 30px rgba(0,0,0,0.14)',
+                  }}
+                >
+                  {lines.map((line, i) => (
+                    <div
+                      key={i}
+                      className={i === 0 ? 'font-bold pb-1 border-b' : ''}
+                      style={
+                        i === 0
+                          ? { borderColor: 'var(--border)', color: isNeg ? '#dc2626' : '#15803d' }
+                          : { color: 'var(--text-2)' }
+                      }
+                    >
+                      {line}
+                    </div>
+                  ))}
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
+    </span>
+  );
+}
+
 // ── Reusable Number Input ────────────────────────────────────────────────────
 function NumField({
-  label, value, onChange, step = 1, suffix, accent, bonusText,
+  label, value, onChange, step = 1, suffix, accent, bonusText, bonusLines,
 }: {
   label: string; value: number; onChange: (n: number) => void;
-  step?: number; suffix?: string; accent?: string; bonusText?: string;
+  step?: number; suffix?: string; accent?: string; bonusText?: string; bonusLines?: string[];
 }) {
   const isNeg = !!bonusText && bonusText.startsWith('-');
   return (
-    <label className="flex flex-col gap-1 text-xs font-semibold" style={{ color: 'var(--text-2)' }}>
+    <label className="flex flex-col gap-1 text-xs 2xl:text-[13px] font-semibold" style={{ color: 'var(--text-2)' }}>
       <span className="flex items-center justify-between gap-1">
         <span className="truncate">{label}</span>
-        {bonusText && (
-          <span
-            className="shrink-0 text-[10.5px] font-extrabold px-1.5 py-0.5 rounded-md leading-none"
-            style={{
-              backgroundColor: isNeg ? 'rgba(220,38,38,0.12)' : 'rgba(22,163,74,0.12)',
-              color: isNeg ? '#dc2626' : '#15803d',
-            }}
-          >
-            {bonusText}
-          </span>
-        )}
+        {bonusText && <BadgeTooltip text={bonusText} lines={bonusLines} isNeg={isNeg} />}
       </span>
       <div className="relative flex items-center">
         <SmartNumberInput
           step={step}
           value={value}
           onChange={onChange}
-          className="w-full px-3 py-2 rounded-xl text-[15px] font-bold border outline-none transition-colors"
+          className="w-full px-3 py-2 2xl:py-2.5 rounded-xl text-[15px] 2xl:text-base font-bold border outline-none transition-colors"
           style={{
             backgroundColor: 'var(--bg-sunken)',
             borderColor: bonusText
@@ -622,7 +697,46 @@ const SCHOOL_PRESETS: SchoolBuff[] = [
   { id: 'trieu-quang', label: 'Triều Quang', icon: '/images/icon-phai/trieu-quang.png', color: '#1d4ed8', summary: '+9% ST kỹ năng phái (từ kỹ năng đặc biệt Hãn Hải Lưu Thâm / 瀚海流深)',            bonusDmgPct: 9 },
 ];
 
-function SchoolSelect({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+function formatSchoolSummaryWithValues(
+  school: SchoolBuff,
+  attack: number,
+  criticalStrike: number
+): string {
+  let text = school.summary;
+  if (school.attackPct && attack > 0) {
+    const add = (attack * school.attackPct) / 100;
+    text = text.replace(
+      `+${school.attackPct}% Tấn Công`,
+      `+${school.attackPct}% Tấn Công (~+${fmtNum(add, 0)})`
+    );
+  }
+  if (school.critPct && criticalStrike > 0) {
+    const add = (criticalStrike * school.critPct) / 100;
+    text = text.replace(
+      `+${school.critPct}% Hội Tâm`,
+      `+${school.critPct}% Hội Tâm (~+${fmtNum(add, 0)})`
+    );
+  }
+  return text;
+}
+
+function SchoolSelect({
+  value,
+  onChange,
+  attack,
+  criticalStrike,
+  label = 'Môn phái (tự cộng buff cơ bản)',
+  placeholder,
+  hideSummary = false,
+}: {
+  value: string;
+  onChange: (id: string) => void;
+  attack?: number;
+  criticalStrike?: number;
+  label?: string;
+  placeholder?: string;
+  hideSummary?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const current = SCHOOL_PRESETS.find(s => s.id === value) ?? SCHOOL_PRESETS[0];
@@ -645,8 +759,8 @@ function SchoolSelect({ value, onChange }: { value: string; onChange: (id: strin
 
   return (
     <div ref={ref} className="relative">
-      <div className="text-xs font-semibold mb-1" style={{ color: 'var(--text-2)' }}>
-        Môn phái (tự cộng buff cơ bản)
+      <div className="text-xs font-semibold mb-1 truncate" style={{ color: 'var(--text-2)' }}>
+        {label}
       </div>
       <button
         type="button"
@@ -666,8 +780,11 @@ function SchoolSelect({ value, onChange }: { value: string; onChange: (id: strin
           ) : (
             <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: current.color }} />
           )}
-          <span className="font-bold truncate" style={{ color: current.id === 'none' ? 'var(--text-1)' : current.color }}>
-            {current.label}
+          <span
+            className="font-bold truncate"
+            style={{ color: current.id === 'none' ? 'var(--text-2)' : current.color }}
+          >
+            {current.id === 'none' && placeholder ? placeholder : current.label}
           </span>
         </span>
         <motion.span
@@ -680,9 +797,15 @@ function SchoolSelect({ value, onChange }: { value: string; onChange: (id: strin
         </motion.span>
       </button>
 
-      {current.id !== 'none' && (
-        <div className="text-xs font-medium mt-1.5 px-3 py-1.5 rounded-lg border" style={{ backgroundColor: `${current.color}10`, borderColor: `${current.color}30`, color: current.color }}>
-          Buff tự áp dụng: <strong>{current.summary}</strong>
+      {!hideSummary && current.id !== 'none' && (
+        <div
+          className="text-xs font-medium mt-1.5 px-3 py-1.5 rounded-lg border"
+          style={{ backgroundColor: `${current.color}10`, borderColor: `${current.color}30`, color: current.color }}
+        >
+          Buff môn phái:{' '}
+          <strong>
+            {formatSchoolSummaryWithValues(current, attack ?? 0, criticalStrike ?? 0)}
+          </strong>
         </div>
       )}
 
@@ -734,6 +857,216 @@ function SchoolSelect({ value, onChange }: { value: string; onChange: (id: strin
           </motion.div>
         )}
       </AnimatePresence>
+    </div>
+  );
+}
+
+interface SchoolTransferResult {
+  attack: number;
+  criticalStrike: number;
+  ignoreDefenseObjPct: number;
+  bonusDmgPct: number;
+  attackSpeedPct: number;
+  changes: string[];
+}
+
+function calcSchoolTransfer(
+  stats: {
+    attack: number;
+    criticalStrike: number;
+    ignoreDefenseObjPct: number;
+    bonusDmgPct?: number;
+    attackSpeedPct?: number;
+  },
+  fromSchool: SchoolBuff,
+  toSchool: SchoolBuff,
+  includeBonusAndSpeed: boolean
+): SchoolTransferResult {
+  const fromAtkFactor = 1 + (fromSchool.attackPct ?? 0) / 100;
+  const toAtkFactor = 1 + (toSchool.attackPct ?? 0) / 100;
+  const attack = Math.round((stats.attack / fromAtkFactor) * toAtkFactor);
+
+  const fromCritFactor = 1 + (fromSchool.critPct ?? 0) / 100;
+  const toCritFactor = 1 + (toSchool.critPct ?? 0) / 100;
+  const criticalStrike = Math.round((stats.criticalStrike / fromCritFactor) * toCritFactor);
+
+  const ignoreDefenseObjPct = Math.max(
+    0,
+    Number(
+      (
+        stats.ignoreDefenseObjPct -
+        (fromSchool.ignoreDefObjPct ?? 0) +
+        (toSchool.ignoreDefObjPct ?? 0)
+      ).toFixed(2)
+    )
+  );
+
+  const bonusDmgPct = includeBonusAndSpeed
+    ? Number(
+        (
+          (stats.bonusDmgPct ?? 0) -
+          (fromSchool.bonusDmgPct ?? 0) +
+          (toSchool.bonusDmgPct ?? 0)
+        ).toFixed(2)
+      )
+    : stats.bonusDmgPct ?? 0;
+
+  const attackSpeedPct = includeBonusAndSpeed
+    ? Math.max(
+        0,
+        Number(
+          (
+            (stats.attackSpeedPct ?? 0) -
+            (fromSchool.attackSpeedPct ?? 0) +
+            (toSchool.attackSpeedPct ?? 0)
+          ).toFixed(2)
+        )
+      )
+    : stats.attackSpeedPct ?? 0;
+
+  const changes: string[] = [];
+  if (attack !== stats.attack) {
+    changes.push(`Tấn Công: ${fmtNum(stats.attack, 0)} → ${fmtNum(attack, 0)}`);
+  }
+  if (criticalStrike !== stats.criticalStrike) {
+    changes.push(`Hội Tâm: ${fmtNum(stats.criticalStrike, 0)} → ${fmtNum(criticalStrike, 0)}`);
+  }
+  if (ignoreDefenseObjPct !== stats.ignoreDefenseObjPct) {
+    changes.push(`Bỏ Qua Phòng Ngự: ${stats.ignoreDefenseObjPct}% → ${ignoreDefenseObjPct}%`);
+  }
+  if (includeBonusAndSpeed && bonusDmgPct !== (stats.bonusDmgPct ?? 0)) {
+    changes.push(`Tăng Sát Thương: ${stats.bonusDmgPct ?? 0}% → ${bonusDmgPct}%`);
+  }
+  if (includeBonusAndSpeed && attackSpeedPct !== (stats.attackSpeedPct ?? 0)) {
+    changes.push(`Tốc Đánh: ${stats.attackSpeedPct ?? 0}% → ${attackSpeedPct}%`);
+  }
+
+  return {
+    attack,
+    criticalStrike,
+    ignoreDefenseObjPct,
+    bonusDmgPct,
+    attackSpeedPct,
+    changes,
+  };
+}
+
+function SchoolTransferRow({
+  fromSchoolId,
+  toSchoolId,
+  onFromChange,
+  onToChange,
+  attack,
+  criticalStrike,
+  transfer,
+  currentDamage,
+  previewDamage,
+  onApply,
+}: {
+  fromSchoolId: string;
+  toSchoolId: string;
+  onFromChange: (id: string) => void;
+  onToChange: (id: string) => void;
+  attack: number;
+  criticalStrike: number;
+  transfer: SchoolTransferResult | null;
+  currentDamage: number;
+  previewDamage: number | null;
+  onApply: () => void;
+}) {
+  const fromSchool = SCHOOL_PRESETS.find(s => s.id === fromSchoolId) ?? SCHOOL_PRESETS[0];
+  const toSchool = SCHOOL_PRESETS.find(s => s.id === toSchoolId) ?? SCHOOL_PRESETS[0];
+  const showPreview = toSchool.id !== 'none' && toSchool.id !== fromSchool.id && transfer !== null;
+  const deltaPct =
+    previewDamage !== null && currentDamage > 0
+      ? (previewDamage / currentDamage - 1) * 100
+      : 0;
+
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <SchoolSelect
+          label="Môn phái hiện tại"
+          value={fromSchoolId}
+          onChange={onFromChange}
+          attack={attack}
+          criticalStrike={criticalStrike}
+          hideSummary
+        />
+        <SchoolSelect
+          label="Mô phỏng chuyển phái"
+          placeholder="Chọn phái muốn chuyển..."
+          value={toSchoolId}
+          onChange={onToChange}
+          hideSummary
+        />
+      </div>
+
+      {fromSchool.id !== 'none' && (
+        <div
+          className="text-xs font-medium px-3 py-1.5 rounded-lg border"
+          style={{ backgroundColor: `${fromSchool.color}10`, borderColor: `${fromSchool.color}30`, color: fromSchool.color }}
+        >
+          Buff môn phái:{' '}
+          <strong>
+            {formatSchoolSummaryWithValues(fromSchool, attack, criticalStrike)}
+          </strong>
+        </div>
+      )}
+
+      {showPreview && transfer && (
+        <div
+          className="text-xs font-medium px-3 py-1.5 rounded-lg border"
+          style={{ backgroundColor: `${toSchool.color}10`, borderColor: `${toSchool.color}30`, color: toSchool.color }}
+        >
+          Buff {toSchool.label}:{' '}
+          <strong>
+            {formatSchoolSummaryWithValues(toSchool, transfer.attack, transfer.criticalStrike)}
+          </strong>
+        </div>
+      )}
+
+      {showPreview && transfer && (
+        <div
+          className="text-xs px-3 py-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2"
+          style={{
+            backgroundColor: `${toSchool.color}10`,
+            borderColor: `${toSchool.color}35`,
+            color: 'var(--text-1)',
+          }}
+        >
+          <div className="space-y-1 min-w-0 flex-1">
+            <div className="font-bold flex flex-wrap items-center gap-x-2 gap-y-0.5" style={{ color: toSchool.color }}>
+              <span>{fromSchool.label} → {toSchool.label}</span>
+              {previewDamage !== null && (
+                <span
+                  className="font-extrabold"
+                  style={{ color: deltaPct >= 0 ? '#15803d' : '#dc2626' }}
+                >
+                  Sát thương kỳ vọng: {fmtNum(currentDamage, 1)} → {fmtNum(previewDamage, 1)} ({deltaPct >= 0 ? '+' : ''}{deltaPct.toFixed(2)}%)
+                </span>
+              )}
+            </div>
+            <div className="text-[11.5px] leading-snug" style={{ color: 'var(--text-2)' }}>
+              {transfer.changes.length > 0
+                ? transfer.changes.join(' · ')
+                : 'Không có thay đổi chỉ số trên các ô nhập.'}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onApply}
+            className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer border transition-colors"
+            style={{
+              backgroundColor: toSchool.color,
+              borderColor: toSchool.color,
+              color: '#fff',
+            }}
+          >
+            Áp dụng
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -1248,14 +1581,14 @@ interface InternalSkillPreset {
 const INTERNAL_SKILL_PRESETS: InternalSkillPreset[] = [
   // Nội công hiếm
   { id: 'khuynh-chieu-ngan-hoa', label: 'Khuynh Chiếu Ngân Hoa', group: 'Nội công hiếm', effectLabel: '+7.2% / +9.6% Tăng Sát Thương (tối đa 4 tầng)', imageUrl: '/images/noi-cong/hoa/khuynh-chieu-ngan-hoa.png', normal: { bonusDmgPct: 7.2 }, lingYun: { bonusDmgPct: 9.6 } },
-  { id: 'chuoc-tinh-quan-nhat', label: 'Chước Tinh Quán Nhật', group: 'Nội công hiếm', effectLabel: 'Tăng +20% / +30% ST Chu Thiên & Đặc tính (DoT)', imageUrl: '/images/noi-cong/hoa/chuoc-tinh-quan-nhat.png', normal: {}, lingYun: {} },
+  { id: 'chuoc-tinh-quan-nhat', label: 'Chước Tinh Quán Nhật', group: 'Nội công hiếm', effectLabel: '+3% / +4.5% Sát Thương ước tính (DoT & tăng Sát Thương Chu Thiên)', pvpEffectLabel: '+3% / +4% Sát Thương ước tính (DoT & tăng Sát Thương Chu Thiên)', imageUrl: '/images/noi-cong/hoa/chuoc-tinh-quan-nhat.png', normal: { bonusDmgPct: 3 }, lingYun: { bonusDmgPct: 4.5, pvpBonusDmgPct: -0.5 } },
   { id: 'thua-anh-phong-thuoc', label: 'Thừa Ảnh Phong Thước', group: 'Nội công hiếm', effectLabel: '+4% / +5.4% Tăng Sát Thương (+30%/40% Thừa Ảnh)', imageUrl: '/images/noi-cong/hoa/thua-anh-phong-thuoc.png', normal: { bonusDmgPct: 4 }, lingYun: { bonusDmgPct: 5.4 } },
-  { id: 'tuyet-dien-kinh-sa', label: 'Tuyệt Điện Kinh Sa', group: 'Nội công hiếm', effectLabel: 'DoT 105% hệ số/giây (+15% / +30% khi máu <50%)', imageUrl: '/images/noi-cong/kim/tuyet-dien-kinh-sa.png', normal: {}, lingYun: {} },
+  { id: 'tuyet-dien-kinh-sa', label: 'Tuyệt Điện Kinh Sa', group: 'Nội công hiếm', effectLabel: '+3.5% / +5% Sát Thương ước tính (DoT 105% hệ số/giây)', pvpEffectLabel: '+4.5% / +6% Sát Thương ước tính (DoT 105% hệ số/giây)', imageUrl: '/images/noi-cong/kim/tuyet-dien-kinh-sa.png', normal: { bonusDmgPct: 3.5, pvpBonusDmgPct: 1 }, lingYun: { bonusDmgPct: 5, pvpBonusDmgPct: 1 } },
   { id: 'nhat-nguyet-luong-nghi', label: 'Nhật Nguyệt Lưỡng Nghi', group: 'Nội công hiếm', effectLabel: '+5.6% / +8.1% Tăng Sát Thương (máu >50%)', imageUrl: '/images/noi-cong/hoa/nhat-nguyet-luong-nghi.png', normal: { bonusDmgPct: 5.6 }, lingYun: { bonusDmgPct: 8.1 } },
   { id: 'bat-dong-minh-vuong', label: 'Bất Động Minh Vương', group: 'Nội công hiếm', effectLabel: 'Phòng thủ: Giảm sát thương & hồi máu', imageUrl: '/images/noi-cong/moc/bat-dong-minh-vuong.png', normal: {}, lingYun: {} },
 
   // Linh Hoạt
-  { id: 'ngu-van-dao', label: 'Ngũ Vận Dao', group: 'Nguyên tố linh hoạt', effectLabel: '+2% / +2.7% Tăng Sát Thương (giảm 1 nguyên tố Chu Thiên)', imageUrl: '/images/noi-cong/linh-hoat/ngu-van-dao.png', normal: { bonusDmgPct: 2 }, lingYun: { bonusDmgPct: 2.7 } },
+  { id: 'ngu-van-dao', label: 'Ngũ Vận Dao', group: 'Nguyên tố linh hoạt', effectLabel: '+2% / +3.5% Tăng Sát Thương (giảm 1 nguyên tố Chu Thiên)', imageUrl: '/images/noi-cong/linh-hoat/ngu-van-dao.png', normal: { bonusDmgPct: 2 }, lingYun: { bonusDmgPct: 3.5 } },
 
   // Hệ Kim
   { id: 'ham-nguyet-mang', label: 'Hám Nguyệt Mang', group: 'Nội công hệ Kim', effectLabel: '+2% / +2.7% Tăng Sát Thương', imageUrl: '/images/noi-cong/kim/ham-nguyet-mang.png', normal: { bonusDmgPct: 2 }, lingYun: { bonusDmgPct: 2.7 } },
@@ -1266,7 +1599,7 @@ const INTERNAL_SKILL_PRESETS: InternalSkillPreset[] = [
   { id: 'doan-han-mang', label: 'Đoán Hàn Mang', group: 'Nội công hệ Kim', effectLabel: '+10%/+13% Tỷ lệ Hội Tâm, +6.5%/+8% Sát Thương Hội Tâm, -2.5%/-3% Sát Thương', imageUrl: '/images/noi-cong/kim/doan-han-mang.png', normal: { critRatePct: 10, critDmgPct: 6.5, bonusDmgPct: -2.5 }, lingYun: { critRatePct: 13, critDmgPct: 8, bonusDmgPct: -3 } },
 
   // Hệ Hỏa
-  { id: 'nhien-phong-nguyen', label: 'Nhiên Phong Nguyên', group: 'Nội công hệ Hỏa', effectLabel: '+6.5% / +8.5% Tăng Sát Thương (sau 8s chiến đấu)', imageUrl: '/images/noi-cong/hoa/nhien-phong-nguyen.png', normal: { bonusDmgPct: 6.5 }, lingYun: { bonusDmgPct: 8.5 } },
+  { id: 'nhien-phong-nguyen', label: 'Nhiên Phong Nguyên', group: 'Nội công hệ Hỏa', effectLabel: '+6.5% / +8.8% Tăng Sát Thương (sau 8s chiến đấu)', imageUrl: '/images/noi-cong/hoa/nhien-phong-nguyen.png', normal: { bonusDmgPct: 6.5 }, lingYun: { bonusDmgPct: 8.8 } },
   { id: 'so-cuong-ca', label: 'Sở Cuồng Ca', group: 'Nội công hệ Hỏa', effectLabel: 'Khắc Chế Lưu Phái (chỉ PVP)', pvpEffectLabel: '+5.4% / +7.2% Khắc Chế Lưu Phái', imageUrl: '/images/noi-cong/hoa/so-cuong-ca.png', normal: { schoolRestrainedPct: 5.4 }, lingYun: { schoolRestrainedPct: 7.2 } },
   { id: 'tram-tinh', label: 'Trảm Tinh', group: 'Nội công hệ Hỏa', effectLabel: '+4.5% / +6% Tăng Sát Thương', imageUrl: '/images/noi-cong/hoa/tram-tinh.png', normal: { bonusDmgPct: 4.5 }, lingYun: { bonusDmgPct: 6 } },
   { id: 'chung-dieu', label: 'Chúng Diệu', group: 'Nội công hệ Hỏa', effectLabel: '+1.5% / +2% Tăng Sát Thương', imageUrl: '/images/noi-cong/hoa/chung-dieu.png', normal: { bonusDmgPct: 1.5 }, lingYun: { bonusDmgPct: 2 } },
@@ -1276,7 +1609,7 @@ const INTERNAL_SKILL_PRESETS: InternalSkillPreset[] = [
   // Hệ Mộc
   { id: 'di-tinh-chuong', label: 'Di Tinh Chướng', group: 'Nội công hệ Mộc', effectLabel: 'Tăng ST lên mục tiêu có khiên (chỉ PVP)', pvpEffectLabel: '+8.4% / +11.2% Tăng Sát Thương lên khiên (độ phủ 70%)', imageUrl: '/images/noi-cong/moc/di-tinh-chuong.png', normal: { pvpBonusDmgPct: 8.4 }, lingYun: { pvpBonusDmgPct: 11.2 } },
   { id: 'tai-phong', label: 'Tài Phong', group: 'Nội công hệ Mộc', effectLabel: '+5% / +6.5% Tăng Sát Thương', imageUrl: '/images/noi-cong/moc/tai-phong.png', normal: { bonusDmgPct: 5 }, lingYun: { bonusDmgPct: 6.5 } },
-  { id: 'lang-khung', label: 'Lăng Khung', group: 'Nội công hệ Mộc', effectLabel: 'ST phụ 135% hệ số mỗi 4 kỹ năng (hồi 3s)', imageUrl: '/images/noi-cong/moc/lang-khung.png', normal: {}, lingYun: {} },
+  { id: 'lang-khung', label: 'Lăng Khung', group: 'Nội công hệ Mộc', effectLabel: '+5% / +6.3% Sát Thương ước tính (Sát Thương phụ 135% mỗi 4 kỹ năng)', pvpEffectLabel: '+2.5% / +3.5% Sát Thương ước tính (Sát Thương phụ 135% mỗi 4 kỹ năng)', imageUrl: '/images/noi-cong/moc/lang-khung.png', normal: { bonusDmgPct: 5, pvpBonusDmgPct: -2.5 }, lingYun: { bonusDmgPct: 6.3, pvpBonusDmgPct: -2.8 } },
   { id: 'thuong-lang-hanh', label: 'Thương Lãng Hành', group: 'Nội công hệ Mộc', effectLabel: '+5.4% / +7.2% Tăng Sát Thương', imageUrl: '/images/noi-cong/moc/thuong-lang-hanh.png', normal: { bonusDmgPct: 5.4 }, lingYun: { bonusDmgPct: 7.2 } },
   { id: 'pha-trong-van', label: 'Phá Trọng Vân', group: 'Nội công hệ Mộc', effectLabel: '+4% / +5.4% Khắc Chế Thủ Lĩnh', pvpEffectLabel: 'Chỉ áp dụng PVE (Khắc Chế Thủ Lĩnh)', imageUrl: '/images/noi-cong/moc/pha-trong-van.png', normal: { leaderRestrainedPct: 4 }, lingYun: { leaderRestrainedPct: 5.4 } },
 
@@ -1340,6 +1673,33 @@ const DEFAULT_EXTRA_PVP: ExtraStats = {
   battleTime: 60,
 };
 
+interface BuffSourceItem {
+  label: string;
+  value: number;
+}
+
+function buildPctBreakdownLines(
+  statLabel: string,
+  totalPct: number,
+  items: BuffSourceItem[],
+  baseVal?: number
+): string[] {
+  const valid = items.filter(it => Math.abs(it.value) > 0.0001);
+  if (valid.length === 0) return [];
+  const header =
+    baseVal !== undefined && baseVal > 0
+      ? `Tổng ${formatSignedPct(totalPct)} ${statLabel} (~${totalPct >= 0 ? '+' : ''}${fmtNum((baseVal * totalPct) / 100, 0)} điểm)`
+      : `Tổng ${formatSignedPct(totalPct)} ${statLabel}`;
+  const rows = valid.map(it => {
+    const pts =
+      baseVal !== undefined && baseVal > 0
+        ? ` (~${it.value >= 0 ? '+' : ''}${fmtNum((baseVal * it.value) / 100, 0)} điểm)`
+        : '';
+    return `• ${it.label}: ${formatSignedPct(it.value)}${pts}`;
+  });
+  return [header, ...rows];
+}
+
 function calcExtraBuffs(extra: ExtraStats, schoolId: string, mode: 'pve' | 'pvp' = 'pve') {
   let attackPct = 0;
   let attackFlat = 0;
@@ -1352,15 +1712,37 @@ function calcExtraBuffs(extra: ExtraStats, schoolId: string, mode: 'pve' | 'pvp'
   let schoolRestrainedPct = 0;
   let bonusDmgPct = 0;
 
+  const sources = {
+    attackPct: [] as BuffSourceItem[],
+    critPct: [] as BuffSourceItem[],
+    critRatePct: [] as BuffSourceItem[],
+    critDmgPct: [] as BuffSourceItem[],
+    leaderRestrainedPct: [] as BuffSourceItem[],
+    schoolRestrainedPct: [] as BuffSourceItem[],
+    bonusDmgPct: [] as BuffSourceItem[],
+  };
+
   const isArmor2 = extra.armorSet === '2' || extra.armorSet === '181-2' || extra.armorSet === '183-2';
   const isArmor4 = extra.armorSet === '4' || extra.armorSet === '181-4' || extra.armorSet === '183-4';
 
-  if (isArmor2 || isArmor4) attackPct += 2.5;
+  if (isArmor2 || isArmor4) {
+    attackPct += 2.5;
+    sources.attackPct.push({ label: 'Bách luyện giáp', value: 2.5 });
+  }
   if (mode === 'pvp') {
-    if (extra.armorSet === '181-2') bonusDmgPct += 10.0;
-    else if (extra.armorSet === '181-4') bonusDmgPct += 20.0;
-    else if (extra.armorSet === '183-2') bonusDmgPct += 10.2;
-    else if (extra.armorSet === '183-4') bonusDmgPct += 20.4;
+    if (extra.armorSet === '181-2') {
+      bonusDmgPct += 10.0;
+      sources.bonusDmgPct.push({ label: 'Bách luyện giáp Lv.181 (2 mảnh)', value: 10.0 });
+    } else if (extra.armorSet === '181-4') {
+      bonusDmgPct += 20.0;
+      sources.bonusDmgPct.push({ label: 'Bách luyện giáp Lv.181 (4 mảnh)', value: 20.0 });
+    } else if (extra.armorSet === '183-2') {
+      bonusDmgPct += 10.2;
+      sources.bonusDmgPct.push({ label: 'Bách luyện giáp Lv.183 (2 mảnh)', value: 10.2 });
+    } else if (extra.armorSet === '183-4') {
+      bonusDmgPct += 20.4;
+      sources.bonusDmgPct.push({ label: 'Bách luyện giáp Lv.183 (4 mảnh)', value: 20.4 });
+    }
   }
   if (isArmor4) {
     const bt = Math.max(1, extra.battleTime);
@@ -1375,36 +1757,51 @@ function calcExtraBuffs(extra: ExtraStats, schoolId: string, mode: 'pve' | 'pvp'
     };
 
     switch (schoolId) {
-      case 'long-ngam':
-        bonusDmgPct += 6 * getCov(5, 12);
+      case 'long-ngam': {
+        const v = 6 * getCov(5, 12);
+        bonusDmgPct += v;
+        sources.bonusDmgPct.push({ label: 'Bộ giáp 4 mảnh (Long Ngâm)', value: v });
         break;
+      }
       case 'than-tuong':
         attackPct += 6;
         critPct += 6;
+        sources.attackPct.push({ label: 'Bộ giáp 4 mảnh (Thần Tương)', value: 6 });
+        sources.critPct.push({ label: 'Bộ giáp 4 mảnh (Thần Tương)', value: 6 });
         break;
       case 'huyen-co':
         bonusDmgPct += 4;
         critRatePct += 5;
+        sources.bonusDmgPct.push({ label: 'Bộ giáp 4 mảnh (Huyền Cơ)', value: 4 });
+        sources.critRatePct.push({ label: 'Bộ giáp 4 mảnh (Huyền Cơ)', value: 5 });
         break;
       case 'to-van':
         attackPct += 10;
+        sources.attackPct.push({ label: 'Bộ giáp 4 mảnh (Tố Vấn)', value: 10 });
         break;
       case 'trieu-quang':
         bonusDmgPct += 6;
+        sources.bonusDmgPct.push({ label: 'Bộ giáp 4 mảnh (Triều Quang)', value: 6 });
         break;
       case 'thuong-lan':
         bonusDmgPct += 4;
+        sources.bonusDmgPct.push({ label: 'Bộ giáp 4 mảnh (Thương Lan)', value: 4 });
         break;
     }
   }
   if (extra.attackSet === '2') {
     attackPct += 2.5;
+    sources.attackPct.push({ label: 'Bách luyện trang sức', value: 2.5 });
   } else if (mode === 'pvp' && extra.attackSet === '181-2') {
     attackPct += 2.5;
     bonusDmgPct += 10.0;
+    sources.attackPct.push({ label: 'Bách luyện trang sức Lv.181', value: 2.5 });
+    sources.bonusDmgPct.push({ label: 'Bách luyện trang sức Lv.181', value: 10.0 });
   } else if (mode === 'pvp' && extra.attackSet === '183-2') {
     attackPct += 2.5;
     bonusDmgPct += 10.2;
+    sources.attackPct.push({ label: 'Bách luyện trang sức Lv.183', value: 2.5 });
+    sources.bonusDmgPct.push({ label: 'Bách luyện trang sức Lv.183', value: 10.2 });
   }
   if (mode === 'pve' && extra.youyingCount > 0) bonusDmgPct += extra.youyingCount * 3.5;
 
@@ -1455,7 +1852,9 @@ function calcExtraBuffs(extra: ExtraStats, schoolId: string, mode: 'pve' | 'pvp'
     }
     const cov = active / bt;
     const rawVal = extra.goldChuThien === '1' ? 6 : extra.goldChuThien === '2' ? 12 : 20;
-    critDmgPct += rawVal * cov;
+    const v = rawVal * cov;
+    critDmgPct += v;
+    sources.critDmgPct.push({ label: `Chu Thiên Kim cấp ${extra.goldChuThien}`, value: v });
   }
 
   // Chu Thiên Hỏa: cộng dồn tối đa 5 tầng, mỗi tầng 5s (+0.4% / +0.8% / +1.6% mỗi tầng)
@@ -1470,7 +1869,9 @@ function calcExtraBuffs(extra: ExtraStats, schoolId: string, mode: 'pve' | 'pvp'
       elapsed += seg;
       if (stack < 5 && elapsed < bt) stack++;
     }
-    bonusDmgPct += total / bt;
+    const v = total / bt;
+    bonusDmgPct += v;
+    sources.bonusDmgPct.push({ label: `Chu Thiên Hỏa cấp ${extra.fireChuThien}`, value: v });
   }
 
   // Chu Thiên Thổ (chỉ hiển thị & cộng bên PVP): Giảm Sát Thương (+1.5%/+3%/+5%) & Khí Huyết tối đa (+1.5%/+3%/+6%)
@@ -1500,14 +1901,34 @@ function calcExtraBuffs(extra: ExtraStats, schoolId: string, mode: 'pve' | 'pvp'
   for (const id of extra.selectedInternalSkills) {
     const preset = INTERNAL_SKILL_PRESETS.find(s => s.id === id);
     if (!preset) continue;
-    const stats = lingYunSet.has(id) ? preset.lingYun : preset.normal;
-    if (stats.attackPct) attackPct += stats.attackPct;
-    if (stats.critRatePct) critRatePct += stats.critRatePct;
-    if (stats.critDmgPct) critDmgPct += stats.critDmgPct;
-    if (mode === 'pve' && stats.leaderRestrainedPct) leaderRestrainedPct += stats.leaderRestrainedPct;
-    if (mode === 'pvp' && stats.schoolRestrainedPct) schoolRestrainedPct += stats.schoolRestrainedPct;
-    if (stats.bonusDmgPct) bonusDmgPct += stats.bonusDmgPct;
-    if (mode === 'pvp' && stats.pvpBonusDmgPct) bonusDmgPct += stats.pvpBonusDmgPct;
+    const isLY = lingYunSet.has(id);
+    const stats = isLY ? preset.lingYun : preset.normal;
+    const tag = isLY ? `${preset.label} (Linh Vận)` : preset.label;
+    if (stats.attackPct) {
+      attackPct += stats.attackPct;
+      sources.attackPct.push({ label: tag, value: stats.attackPct });
+    }
+    if (stats.critRatePct) {
+      critRatePct += stats.critRatePct;
+      sources.critRatePct.push({ label: tag, value: stats.critRatePct });
+    }
+    if (stats.critDmgPct) {
+      critDmgPct += stats.critDmgPct;
+      sources.critDmgPct.push({ label: tag, value: stats.critDmgPct });
+    }
+    if (mode === 'pve' && stats.leaderRestrainedPct) {
+      leaderRestrainedPct += stats.leaderRestrainedPct;
+      sources.leaderRestrainedPct.push({ label: tag, value: stats.leaderRestrainedPct });
+    }
+    if (mode === 'pvp' && stats.schoolRestrainedPct) {
+      schoolRestrainedPct += stats.schoolRestrainedPct;
+      sources.schoolRestrainedPct.push({ label: tag, value: stats.schoolRestrainedPct });
+    }
+    const bVal = (stats.bonusDmgPct ?? 0) + (mode === 'pvp' ? stats.pvpBonusDmgPct ?? 0 : 0);
+    if (bVal) {
+      bonusDmgPct += bVal;
+      sources.bonusDmgPct.push({ label: tag, value: bVal });
+    }
   }
 
   return {
@@ -1515,6 +1936,7 @@ function calcExtraBuffs(extra: ExtraStats, schoolId: string, mode: 'pve' | 'pvp'
     critPct, critFlat, critRatePct, critDmgPct,
     leaderRestrainedPct, schoolRestrainedPct, bonusDmgPct,
     soilDmgReducePct, soilHealthPct,
+    sources,
   };
 }
 
@@ -1874,11 +2296,12 @@ function ExtraAttributesPanel({
 }
 
 interface MarginalGainItem {
-  key: 'atk' | 'pp' | 'crit' | 'restrain';
+  key: 'atk' | 'pp' | 'crit' | 'restrain' | 'restrainPct';
   label: string;
   delta: number;
   gainPct: number;
   color: string;
+  isPct?: boolean;
   note?: string;
 }
 
@@ -1887,6 +2310,7 @@ interface CompareDeltas {
   pp: number;
   crit: number;
   restrain: number;
+  restrainPct: number;
 }
 
 const DEFAULT_COMPARE_DELTAS: CompareDeltas = {
@@ -1894,6 +2318,7 @@ const DEFAULT_COMPARE_DELTAS: CompareDeltas = {
   pp: 100,
   crit: 100,
   restrain: 100,
+  restrainPct: 1.2,
 };
 
 function MarginalCompareBox({
@@ -1915,17 +2340,21 @@ function MarginalCompareBox({
 }) {
   const bestGain = Math.max(...items.map(it => it.gainPct));
   const isCustom =
-    deltas.atk !== 100 || deltas.pp !== 100 || deltas.crit !== 100 || deltas.restrain !== 100;
+    deltas.atk !== DEFAULT_COMPARE_DELTAS.atk ||
+    deltas.pp !== DEFAULT_COMPARE_DELTAS.pp ||
+    deltas.crit !== DEFAULT_COMPARE_DELTAS.crit ||
+    deltas.restrain !== DEFAULT_COMPARE_DELTAS.restrain ||
+    deltas.restrainPct !== DEFAULT_COMPARE_DELTAS.restrainPct;
 
   return (
     <div
-      className="rounded-2xl border p-5 space-y-3.5 shadow-sm"
+      className="rounded-2xl border p-5 2xl:p-6 space-y-3.5 2xl:space-y-4 shadow-sm"
       style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Swords size={15} style={{ color: '#dc2626' }} />
-          <span className="text-xs font-black uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>
+          <span className="text-xs 2xl:text-[13px] font-black uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>
             So sánh thực tế: Nhập số điểm cộng thêm cho từng chỉ số
           </span>
         </div>
@@ -1934,34 +2363,34 @@ function MarginalCompareBox({
             <button
               type="button"
               onClick={onReset}
-              className="flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold cursor-pointer border"
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] 2xl:text-xs font-semibold cursor-pointer border"
               style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
             >
-              <RotateCcw size={11} /> Đặt lại 100
+              <RotateCcw size={11} /> Đặt lại mặc định
             </button>
           )}
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5 2xl:gap-3.5">
         {items.map(it => {
           const isBest = bestGain > 0 && Math.abs(it.gainPct - bestGain) < 0.0001;
           return (
             <div
               key={it.key}
-              className="rounded-xl px-3.5 py-3 border relative transition-colors flex flex-col justify-between gap-2"
+              className="rounded-xl px-3.5 py-3 2xl:px-4 2xl:py-3.5 border relative transition-colors flex flex-col justify-between gap-2"
               style={{
                 backgroundColor: isBest ? 'rgba(22,163,74,0.08)' : 'var(--bg-sunken)',
                 borderColor: isBest ? 'rgba(22,163,74,0.45)' : 'var(--border)',
               }}
             >
               <div className="flex items-center justify-between gap-1.5">
-                <span className="text-xs font-bold truncate" style={{ color: 'var(--text-2)' }}>
+                <span className="text-xs 2xl:text-[13px] font-bold truncate" style={{ color: 'var(--text-2)' }}>
                   {it.label}
                 </span>
                 {isBest && (
                   <span
-                    className="shrink-0 text-[10px] font-extrabold px-1.5 py-0.5 rounded-md leading-none"
+                    className="shrink-0 text-[10px] 2xl:text-[11px] font-extrabold px-1.5 py-0.5 rounded-md leading-none"
                     style={{ backgroundColor: 'rgba(22,163,74,0.16)', color: '#15803d' }}
                   >
                     Tối ưu nhất
@@ -1971,28 +2400,32 @@ function MarginalCompareBox({
 
               <div className="flex items-center justify-between gap-2">
                 <div
-                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg border shrink-0"
+                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 2xl:py-1 rounded-lg border shrink-0"
                   style={{
                     backgroundColor: 'var(--bg-card)',
                     borderColor: isBest ? 'rgba(22,163,74,0.40)' : 'var(--border)',
                   }}
                 >
-                  <span className="text-xs font-extrabold" style={{ color: it.color }}>+</span>
+                  <span className="text-xs 2xl:text-[13px] font-extrabold" style={{ color: it.color }}>+</span>
                   <SmartNumberInput
+                    step={it.isPct ? 0.1 : 1}
                     value={it.delta}
                     onChange={v => onDeltaChange(it.key, Math.max(0, v))}
-                    className="w-14 bg-transparent text-xs font-extrabold text-center outline-none"
+                    className="w-12 2xl:w-14 bg-transparent text-xs 2xl:text-[13px] font-extrabold text-center outline-none"
                     style={{
                       color: it.color,
                       fontVariantNumeric: 'tabular-nums',
                     }}
                   />
+                  {it.isPct && (
+                    <span className="text-[11px] font-extrabold pr-0.5" style={{ color: it.color }}>%</span>
+                  )}
                 </div>
 
                 <span className="text-xs font-semibold" style={{ color: 'var(--text-3)' }}>→</span>
 
                 <span
-                  className="text-lg font-extrabold leading-none"
+                  className="text-lg 2xl:text-xl font-extrabold leading-none"
                   style={{
                     color: it.gainPct <= 0 ? 'var(--text-3)' : it.color,
                     fontVariantNumeric: 'tabular-nums',
@@ -2002,7 +2435,7 @@ function MarginalCompareBox({
                 </span>
               </div>
 
-              <div className="text-[11px] leading-none truncate" style={{ color: 'var(--text-3)' }}>
+              <div className="text-[11px] 2xl:text-xs leading-none truncate" style={{ color: 'var(--text-3)' }}>
                 {it.note ?? 'sát thương thực tế'}
               </div>
             </div>
@@ -2011,7 +2444,7 @@ function MarginalCompareBox({
       </div>
 
       <div
-        className="rounded-xl px-4 py-3 border text-xs leading-relaxed space-y-2"
+        className="rounded-xl px-4 py-3 2xl:py-3.5 border text-xs 2xl:text-[13px] leading-relaxed space-y-2"
         style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
       >
         <div className="space-y-0.5">
@@ -2735,6 +3168,7 @@ function PveCalculatorTab() {
     });
   }, [p, extra, showExtra, compareDeltas, selectedBossId, selectedSchoolId]);
   const [editBoss, setEditBoss] = useState(false);
+  const [targetSchoolId, setTargetSchoolId] = useState('none');
   const set = <K extends keyof typeof DEFAULT_PVE>(k: K, v: number) =>
     setP(prev => ({ ...prev, [k]: v }));
   const setEx = <K extends keyof ExtraStats>(k: K, v: ExtraStats[K]) =>
@@ -2805,7 +3239,7 @@ function PveCalculatorTab() {
       (1 + effBonusDmgPct / 100) *
       (1 + (effSpeedPct / 100) * 0.5);
 
-    const calcPveGain = (dAtk: number, dIgnore: number, dCrit: number, dLeader: number) => {
+    const calcPveGain = (dAtk: number, dIgnore: number, dCrit: number, dLeader: number, dLeaderPct = 0) => {
       if (finalDamage <= 0) return 0;
       const nAtk = (p.attack + dAtk + appliedAtkFlat) * (1 + appliedAtkPct / 100);
       const nIgnore = p.ignoreDefense + dIgnore + appliedIgnoreDefFlat;
@@ -2825,17 +3259,18 @@ function PveCalculatorTab() {
       const nDmg =
         Math.max(0, nBase) *
         nCritMult *
-        (1 + effLeaderPct / 100) *
+        (1 + (effLeaderPct + dLeaderPct) / 100) *
         (1 + effBonusDmgPct / 100) *
         (1 + (effSpeedPct / 100) * 0.5);
       return (nDmg / finalDamage - 1) * 100;
     };
 
     const marginal: MarginalGainItem[] = [
-      { key: 'atk', label: 'Tấn Công', delta: compareDeltas.atk, gainPct: calcPveGain(compareDeltas.atk, 0, 0, 0), color: '#dc2626', note: appliedAtkPct ? `đã nhân +${fmtNum(appliedAtkPct, 1)}%` : undefined },
-      { key: 'pp', label: 'Phá Phòng', delta: compareDeltas.pp, gainPct: calcPveGain(0, compareDeltas.pp, 0, 0), color: '#1e40af', note: remainDef <= 0 ? 'đã chạm trần 100%' : undefined },
-      { key: 'crit', label: 'Hội Tâm', delta: compareDeltas.crit, gainPct: calcPveGain(0, 0, compareDeltas.crit, 0), color: '#6b21a8', note: critRate >= 1 ? 'đã chạm trần 100%' : undefined },
-      { key: 'restrain', label: 'Khắc Chế Thủ Lĩnh', delta: compareDeltas.restrain, gainPct: calcPveGain(0, 0, 0, compareDeltas.restrain), color: '#15803d', note: undefined },
+      { key: 'atk', label: 'Tấn Công', delta: compareDeltas.atk, gainPct: calcPveGain(compareDeltas.atk, 0, 0, 0, 0), color: '#dc2626', note: appliedAtkPct ? `đã nhân +${fmtNum(appliedAtkPct, 1)}%` : undefined },
+      { key: 'pp', label: 'Phá Phòng', delta: compareDeltas.pp, gainPct: calcPveGain(0, compareDeltas.pp, 0, 0, 0), color: '#1e40af', note: remainDef <= 0 ? 'đã chạm trần 100%' : undefined },
+      { key: 'crit', label: 'Hội Tâm', delta: compareDeltas.crit, gainPct: calcPveGain(0, 0, compareDeltas.crit, 0, 0), color: '#6b21a8', note: critRate >= 1 ? 'đã chạm trần 100%' : undefined },
+      { key: 'restrain', label: 'Khắc Chế Thủ Lĩnh', delta: compareDeltas.restrain, gainPct: calcPveGain(0, 0, 0, compareDeltas.restrain, 0), color: '#15803d', note: undefined },
+      { key: 'restrainPct', label: 'Khắc Chế Thủ Lĩnh %', delta: compareDeltas.restrainPct, gainPct: calcPveGain(0, 0, 0, 0, compareDeltas.restrainPct), color: '#b45309', isPct: true, note: 'theo % Khắc Chế Thủ Lĩnh' },
     ];
 
     const calcCritNeeded = (targetRate: number): number | null => {
@@ -2856,14 +3291,39 @@ function PveCalculatorTab() {
               : 0.95;
     const critNeededForNext = nextCritTarget !== null ? calcCritNeeded(nextCritTarget) : null;
 
+    const nextPenTarget =
+      remainDef <= 0
+        ? null
+        : defensePenetrateRate < 0.5
+          ? 0.5
+          : defensePenetrateRate < 0.6
+            ? 0.6
+            : defensePenetrateRate < 0.75
+              ? 0.75
+              : defensePenetrateRate < 0.9
+                ? 0.9
+                : 1;
+    const ppNeedForNextPen =
+      nextPenTarget === null
+        ? null
+        : nextPenTarget >= 1
+          ? Math.max(0, Math.ceil(remainDef))
+          : Math.max(
+              0,
+              Math.ceil(realDef - (PVE_DEF_COEFF * (1 - nextPenTarget)) / nextPenTarget - effIgnoreDef)
+            );
+
     return {
       gradeCoeff,
+      effAttack,
       realDef,
       remainDef,
       effIgnoreDef,
       effCrit,
       defenseReduction,
       defensePenetrateRate,
+      nextPenTarget,
+      ppNeedForNextPen,
       critRate,
       nextCritTarget,
       critNeededForNext,
@@ -2917,7 +3377,7 @@ function PveCalculatorTab() {
               />
               <button
                 type="button"
-                onClick={() => { setP(DEFAULT_PVE); setExtra(DEFAULT_EXTRA); setSelectedSchoolId('none'); setCompareDeltas(DEFAULT_COMPARE_DELTAS); }}
+                onClick={() => { setP(DEFAULT_PVE); setExtra(DEFAULT_EXTRA); setSelectedSchoolId('none'); setTargetSchoolId('none'); setCompareDeltas(DEFAULT_COMPARE_DELTAS); }}
                 className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer border"
                 style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
               >
@@ -2926,20 +3386,173 @@ function PveCalculatorTab() {
             </div>
           </div>
           <FinalStatsNote />
-          <SchoolSelect value={selectedSchoolId} onChange={setSelectedSchoolId} />
+          <SchoolTransferRow
+            fromSchoolId={selectedSchoolId}
+            toSchoolId={targetSchoolId}
+            onFromChange={setSelectedSchoolId}
+            onToChange={setTargetSchoolId}
+            attack={p.attack}
+            criticalStrike={p.criticalStrike}
+            {...(() => {
+              const toSchool = SCHOOL_PRESETS.find(s => s.id === targetSchoolId) ?? SCHOOL_PRESETS[0];
+              if (toSchool.id === 'none' || toSchool.id === selectedSchoolId) {
+                return {
+                  transfer: null,
+                  currentDamage: result.finalDamage,
+                  previewDamage: null,
+                  onApply: () => {},
+                };
+              }
+              const transfer = calcSchoolTransfer(p, schoolBuff, toSchool, true);
+              const gradeCoeff = 8 * (p.level - 75) - 2;
+              const nRealDef = p.bossDefense * (1 - transfer.ignoreDefenseObjPct / 100);
+              const nRemainDef = Math.max(0, nRealDef - p.ignoreDefense);
+              const nPen = 1 - Math.min(0.8, nRemainDef / (nRemainDef + PVE_DEF_COEFF));
+              const nCritRate = clamp(
+                1 / (1 + Math.exp(1 - (transfer.criticalStrike - p.bossCritResist) / PVE_CRIT_COEFF)) +
+                  p.criticalStrikeRatePct / 100,
+                0.05,
+                1
+              );
+              const nBase =
+                (gradeCoeff + transfer.attack + p.leaderRestrained + p.skillEnhancement - p.bossResist) *
+                nPen;
+              const nDmg =
+                Math.max(0, nBase) *
+                (1 + nCritRate * (p.criticalStrikeHarmPct / 100 - 1)) *
+                (1 + p.leaderRestrainedPct / 100) *
+                (1 + transfer.bonusDmgPct / 100) *
+                (1 + (transfer.attackSpeedPct / 100) * 0.5);
+              return {
+                transfer,
+                currentDamage: result.finalDamage,
+                previewDamage: nDmg,
+                onApply: () => {
+                  setP(prev => ({
+                    ...prev,
+                    attack: transfer.attack,
+                    criticalStrike: transfer.criticalStrike,
+                    ignoreDefenseObjPct: transfer.ignoreDefenseObjPct,
+                    bonusDmgPct: transfer.bonusDmgPct,
+                    attackSpeedPct: transfer.attackSpeedPct,
+                  }));
+                  setSelectedSchoolId(toSchool.id);
+                  setTargetSchoolId('none');
+                },
+              };
+            })()}
+          />
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <NumField label="Cấp độ" value={p.level} onChange={v => set('level', v)} />
-            <NumField label="Tấn Công" value={p.attack} onChange={v => set('attack', v)} accent="#dc2626" bonusText={totalAtkPct ? formatSignedPct(totalAtkPct) : undefined} />
+            <NumField
+              label="Tấn Công"
+              value={p.attack}
+              onChange={v => set('attack', v)}
+              accent="#dc2626"
+              bonusText={totalAtkPct ? formatSignedPct(totalAtkPct) : undefined}
+              bonusLines={buildPctBreakdownLines(
+                'Tấn Công',
+                totalAtkPct,
+                [
+                  ...(schoolBuff.attackPct ? [{ label: `Môn phái (${schoolBuff.label})`, value: schoolBuff.attackPct }] : []),
+                  ...extraBuff.sources.attackPct,
+                ],
+                p.attack
+              )}
+            />
             <NumField label="Phá Phòng" value={p.ignoreDefense} onChange={v => set('ignoreDefense', v)} accent="#1e40af" bonusText={extraBuff.ignoreDefFlat ? `${extraBuff.ignoreDefFlat > 0 ? '+' : ''}${fmtNum(extraBuff.ignoreDefFlat, 0)}` : undefined} />
-            <NumField label="Hội Tâm" value={p.criticalStrike} onChange={v => set('criticalStrike', v)} accent="#6b21a8" bonusText={totalCritPct ? formatSignedPct(totalCritPct) : extraBuff.critFlat ? `${extraBuff.critFlat > 0 ? '+' : ''}${fmtNum(extraBuff.critFlat, 0)}` : undefined} />
-            <NumField label="Tỷ lệ Hội Tâm thêm" value={p.criticalStrikeRatePct} onChange={v => set('criticalStrikeRatePct', v)} suffix="%" bonusText={extraBuff.critRatePct ? formatSignedPct(extraBuff.critRatePct) : undefined} />
-            <NumField label="Sát Thương Hội Tâm" value={p.criticalStrikeHarmPct} onChange={v => set('criticalStrikeHarmPct', v)} suffix="%" bonusText={extraBuff.critDmgPct ? formatSignedPct(extraBuff.critDmgPct) : undefined} />
+            <NumField
+              label="Hội Tâm"
+              value={p.criticalStrike}
+              onChange={v => set('criticalStrike', v)}
+              accent="#6b21a8"
+              bonusText={totalCritPct ? formatSignedPct(totalCritPct) : extraBuff.critFlat ? `${extraBuff.critFlat > 0 ? '+' : ''}${fmtNum(extraBuff.critFlat, 0)}` : undefined}
+              bonusLines={
+                totalCritPct
+                  ? buildPctBreakdownLines(
+                      'Hội Tâm',
+                      totalCritPct,
+                      [
+                        ...(schoolBuff.critPct ? [{ label: `Môn phái (${schoolBuff.label})`, value: schoolBuff.critPct }] : []),
+                        ...extraBuff.sources.critPct,
+                      ],
+                      p.criticalStrike
+                    )
+                  : undefined
+              }
+            />
+            <NumField
+              label="Tỷ lệ Hội Tâm thêm"
+              value={p.criticalStrikeRatePct}
+              onChange={v => set('criticalStrikeRatePct', v)}
+              suffix="%"
+              bonusText={extraBuff.critRatePct ? formatSignedPct(extraBuff.critRatePct) : undefined}
+              bonusLines={buildPctBreakdownLines('Tỷ lệ Hội Tâm thêm', extraBuff.critRatePct, extraBuff.sources.critRatePct)}
+            />
+            <NumField
+              label="Sát Thương Hội Tâm"
+              value={p.criticalStrikeHarmPct}
+              onChange={v => set('criticalStrikeHarmPct', v)}
+              suffix="%"
+              bonusText={extraBuff.critDmgPct ? formatSignedPct(extraBuff.critDmgPct) : undefined}
+              bonusLines={buildPctBreakdownLines('Sát Thương Hội Tâm', extraBuff.critDmgPct, extraBuff.sources.critDmgPct)}
+            />
             <NumField label="Khắc Chế Thủ Lĩnh" value={p.leaderRestrained} onChange={v => set('leaderRestrained', v)} />
-            <NumField label="Khắc Chế Thủ Lĩnh %" value={p.leaderRestrainedPct} onChange={v => set('leaderRestrainedPct', v)} suffix="%" bonusText={totalLeaderPct ? formatSignedPct(totalLeaderPct) : undefined} />
+            <NumField
+              label="Khắc Chế Thủ Lĩnh %"
+              value={p.leaderRestrainedPct}
+              onChange={v => set('leaderRestrainedPct', v)}
+              suffix="%"
+              bonusText={totalLeaderPct ? formatSignedPct(totalLeaderPct) : undefined}
+              bonusLines={buildPctBreakdownLines('Khắc Chế Thủ Lĩnh %', totalLeaderPct, extraBuff.sources.leaderRestrainedPct)}
+            />
             <NumField label="Tăng Cường Kỹ Năng" value={p.skillEnhancement} onChange={v => set('skillEnhancement', v)} />
-            <NumField label="Bỏ Qua Phòng Ngự %" value={p.ignoreDefenseObjPct} onChange={v => set('ignoreDefenseObjPct', v)} suffix="%" bonusText={schoolBuff.ignoreDefObjPct ? formatSignedPct(schoolBuff.ignoreDefObjPct) : undefined} />
-            <NumField label="Tăng Sát Thương %" value={p.bonusDmgPct} onChange={v => set('bonusDmgPct', v)} suffix="%" bonusText={totalBonusDmgPct ? formatSignedPct(totalBonusDmgPct) : undefined} />
-            <NumField label="Tốc Đánh %" value={p.attackSpeedPct} onChange={v => set('attackSpeedPct', v)} suffix="%" bonusText={totalSpeedPct ? formatSignedPct(totalSpeedPct) : undefined} />
+            <NumField
+              label="Bỏ Qua Phòng Ngự %"
+              value={p.ignoreDefenseObjPct}
+              onChange={v => set('ignoreDefenseObjPct', v)}
+              suffix="%"
+              bonusText={schoolBuff.ignoreDefObjPct ? formatSignedPct(schoolBuff.ignoreDefObjPct) : undefined}
+              bonusLines={
+                schoolBuff.ignoreDefObjPct
+                  ? buildPctBreakdownLines(
+                      'Bỏ Qua Phòng Ngự %',
+                      schoolBuff.ignoreDefObjPct,
+                      [{ label: `Môn phái (${schoolBuff.label})`, value: schoolBuff.ignoreDefObjPct }],
+                      p.bossDefense
+                    )
+                  : undefined
+              }
+            />
+            <NumField
+              label="Tăng Sát Thương %"
+              value={p.bonusDmgPct}
+              onChange={v => set('bonusDmgPct', v)}
+              suffix="%"
+              bonusText={totalBonusDmgPct ? formatSignedPct(totalBonusDmgPct) : undefined}
+              bonusLines={buildPctBreakdownLines(
+                'Tăng Sát Thương %',
+                totalBonusDmgPct,
+                [
+                  ...(schoolBuff.bonusDmgPct ? [{ label: `Môn phái (${schoolBuff.label})`, value: schoolBuff.bonusDmgPct }] : []),
+                  ...extraBuff.sources.bonusDmgPct,
+                ]
+              )}
+            />
+            <NumField
+              label="Tốc Đánh %"
+              value={p.attackSpeedPct}
+              onChange={v => set('attackSpeedPct', v)}
+              suffix="%"
+              bonusText={totalSpeedPct ? formatSignedPct(totalSpeedPct) : undefined}
+              bonusLines={
+                schoolBuff.attackSpeedPct
+                  ? buildPctBreakdownLines('Tốc Đánh %', schoolBuff.attackSpeedPct, [
+                      { label: `Môn phái (${schoolBuff.label})`, value: schoolBuff.attackSpeedPct },
+                    ])
+                  : undefined
+              }
+            />
           </div>
         </div>
 
@@ -3074,7 +3687,11 @@ function PveCalculatorTab() {
                     <div className="text-[11px]" style={{ color: 'var(--text-3)' }}>
                       {isCapped
                         ? 'Đã đạt xuyên thủ tối đa 100% — thêm Phá Phòng không tăng sát thương.'
-                        : `Còn thiếu ${fmtNum(result.remainDef, 0)} Phá Phòng để đạt xuyên thủ 100%.`}
+                        : result.nextPenTarget !== null &&
+                            result.nextPenTarget < 1 &&
+                            result.ppNeedForNextPen !== null
+                          ? `Cần thêm ~${fmtNum(result.ppNeedForNextPen, 0)} Phá Phòng để lên xuyên thủ ${Math.round(result.nextPenTarget * 100)}% (còn thiếu ${fmtNum(result.remainDef, 0)} để đạt 100%).`
+                          : `Còn thiếu ${fmtNum(result.remainDef, 0)} Phá Phòng để đạt xuyên thủ 100%.`}
                     </div>
                   </div>
                 );
@@ -3118,6 +3735,47 @@ function PveCalculatorTab() {
                         : result.nextCritTarget !== null && needMore !== null
                           ? `Hiện đạt ${critPct.toFixed(2)}% — cần thêm khoảng ${fmtNum(needMore, 0)} Hội Tâm để lên ${Math.round(result.nextCritTarget * 100)}%.`
                           : `Hiện đạt ${critPct.toFixed(2)}% Tỷ lệ Hội Tâm.`}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Tác động của Boss lên sát thương của bạn */}
+              {(() => {
+                const restrainDiff = p.leaderRestrained - p.bossResist;
+                return (
+                  <div className="grid grid-cols-2 gap-2 pt-1.5">
+                    <div
+                      className="rounded-lg px-2.5 py-2 border text-center"
+                      style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)' }}
+                    >
+                      <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-3)' }}>
+                        Boss giảm sát thương
+                      </div>
+                      <div className="text-sm font-extrabold mt-0.5" style={{ color: '#dc2626', fontVariantNumeric: 'tabular-nums' }}>
+                        {fmtNum(result.defenseReduction * 100, 2)}%
+                      </div>
+                      <div className="text-[10px]" style={{ color: 'var(--text-3)' }}>
+                        Xuyên thủ {fmtNum(result.defensePenetrateRate * 100, 2)}%
+                      </div>
+                    </div>
+
+                    <div
+                      className="rounded-lg px-2.5 py-2 border text-center"
+                      style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)' }}
+                    >
+                      <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-3)' }}>
+                        Khắc Chế − Chống Đỡ
+                      </div>
+                      <div
+                        className="text-sm font-extrabold mt-0.5"
+                        style={{ color: restrainDiff >= 0 ? '#15803d' : '#dc2626', fontVariantNumeric: 'tabular-nums' }}
+                      >
+                        {restrainDiff >= 0 ? '+' : ''}{fmtNum(restrainDiff, 0)}
+                      </div>
+                      <div className="text-[10px]" style={{ color: 'var(--text-3)' }}>
+                        Khắc Chế Thủ Lĩnh {fmtNum(p.leaderRestrained, 0)} vs Chống Đỡ Boss {fmtNum(p.bossResist, 0)}
+                      </div>
                     </div>
                   </div>
                 );
@@ -3322,6 +3980,7 @@ function PvpCalculatorTab() {
   const [selectedSchoolId, setSelectedSchoolId] = useState(() =>
     typeof cachedPvp?.selectedSchoolId === 'string' ? cachedPvp.selectedSchoolId : 'none'
   );
+  const [targetSchoolId, setTargetSchoolId] = useState('none');
 
   useEffect(() => {
     writeCache(STORAGE_KEYS.pvp, {
@@ -3398,7 +4057,7 @@ function PvpCalculatorTab() {
     const critHit = normalHit * ((effCritHarm - p.targetCritDmgResistPct) / 100);
     const survivability = expectation > 0 ? p.targetHealth / (expectation * 0.5) : 0;
 
-    const calcPvpGain = (dAtk: number, dIgnore: number, dCrit: number, dSchool: number) => {
+    const calcPvpGain = (dAtk: number, dIgnore: number, dCrit: number, dSchool: number, dSchoolPct = 0) => {
       if (expectation <= 0) return 0;
       const nAtk = (p.attack + dAtk + appliedAtkFlat) * (1 + appliedAtkPct / 100);
       const nIgnore = p.ignoreDefense + dIgnore + appliedIgnoreDefFlat;
@@ -3411,19 +4070,21 @@ function PvpCalculatorTab() {
         0.05,
         1
       );
+      const nSchoolPct = clamp((effSchoolRestrainedPct + dSchoolPct - p.targetSchoolResistPct) / 100, -0.35, 0.30);
       const nAtkDmg =
         (gradeCoeff + nAtk + (p.schoolRestrained + dSchool) - p.targetSchoolResist + p.skillEnhancement) *
         nPen;
-      const nD = Math.max(0, nAtkDmg) * (1 + schoolPct) * (1 - dmgReduce) * (1 + effBonusDmgPct / 100);
+      const nD = Math.max(0, nAtkDmg) * (1 + nSchoolPct) * (1 - dmgReduce) * (1 + effBonusDmgPct / 100);
       const nExp = nD * (1 + nCritRate * (effectiveCritMult - 1)) * (1 + (effSpeedPct / 100) * 0.5);
       return (nExp / expectation - 1) * 100;
     };
 
     const marginal: MarginalGainItem[] = [
-      { key: 'atk', label: 'Tấn Công', delta: compareDeltas.atk, gainPct: calcPvpGain(compareDeltas.atk, 0, 0, 0), color: '#dc2626', note: appliedAtkPct ? `đã nhân +${fmtNum(appliedAtkPct, 1)}%` : undefined },
-      { key: 'pp', label: 'Phá Phòng', delta: compareDeltas.pp, gainPct: calcPvpGain(0, compareDeltas.pp, 0, 0), color: '#1e40af', note: remainDef <= 0 ? 'đã chạm trần 100%' : undefined },
-      { key: 'crit', label: 'Hội Tâm', delta: compareDeltas.crit, gainPct: calcPvpGain(0, 0, compareDeltas.crit, 0), color: '#6b21a8', note: critRate >= 1 ? 'đã chạm trần 100%' : undefined },
-      { key: 'restrain', label: 'Khắc Chế Lưu Phái', delta: compareDeltas.restrain, gainPct: calcPvpGain(0, 0, 0, compareDeltas.restrain), color: '#15803d', note: undefined },
+      { key: 'atk', label: 'Tấn Công', delta: compareDeltas.atk, gainPct: calcPvpGain(compareDeltas.atk, 0, 0, 0, 0), color: '#dc2626', note: appliedAtkPct ? `đã nhân +${fmtNum(appliedAtkPct, 1)}%` : undefined },
+      { key: 'pp', label: 'Phá Phòng', delta: compareDeltas.pp, gainPct: calcPvpGain(0, compareDeltas.pp, 0, 0, 0), color: '#1e40af', note: remainDef <= 0 ? 'đã chạm trần 100%' : undefined },
+      { key: 'crit', label: 'Hội Tâm', delta: compareDeltas.crit, gainPct: calcPvpGain(0, 0, compareDeltas.crit, 0, 0), color: '#6b21a8', note: critRate >= 1 ? 'đã chạm trần 100%' : undefined },
+      { key: 'restrain', label: 'Khắc Chế Lưu Phái', delta: compareDeltas.restrain, gainPct: calcPvpGain(0, 0, 0, compareDeltas.restrain, 0), color: '#15803d', note: undefined },
+      { key: 'restrainPct', label: 'Khắc Chế Lưu Phái %', delta: compareDeltas.restrainPct, gainPct: calcPvpGain(0, 0, 0, 0, compareDeltas.restrainPct), color: '#b45309', isPct: true, note: schoolPct >= 0.30 ? 'đã chạm trần +30%' : 'theo % Khắc Chế Lưu Phái' },
     ];
 
     return {
@@ -3484,7 +4145,7 @@ function PvpCalculatorTab() {
               />
               <button
                 type="button"
-                onClick={() => { setP(DEFAULT_PVP); setExtra(DEFAULT_EXTRA_PVP); setSelectedSchoolId('none'); setCompareDeltas(DEFAULT_COMPARE_DELTAS); }}
+                onClick={() => { setP(DEFAULT_PVP); setExtra(DEFAULT_EXTRA_PVP); setSelectedSchoolId('none'); setTargetSchoolId('none'); setCompareDeltas(DEFAULT_COMPARE_DELTAS); }}
                 className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer border"
                 style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
               >
@@ -3493,17 +4154,140 @@ function PvpCalculatorTab() {
             </div>
           </div>
           <FinalStatsNote />
-          <SchoolSelect value={selectedSchoolId} onChange={setSelectedSchoolId} />
+          <SchoolTransferRow
+            fromSchoolId={selectedSchoolId}
+            toSchoolId={targetSchoolId}
+            onFromChange={setSelectedSchoolId}
+            onToChange={setTargetSchoolId}
+            attack={p.attack}
+            criticalStrike={p.criticalStrike}
+            {...(() => {
+              const toSchool = SCHOOL_PRESETS.find(s => s.id === targetSchoolId) ?? SCHOOL_PRESETS[0];
+              if (toSchool.id === 'none' || toSchool.id === selectedSchoolId) {
+                return {
+                  transfer: null,
+                  currentDamage: result.expectation,
+                  previewDamage: null,
+                  onApply: () => {},
+                };
+              }
+              const transfer = calcSchoolTransfer(p, schoolBuff, toSchool, false);
+              const gradeCoeff = 8 * (p.level - 75) - 2;
+              const nRealDef = p.targetDefense * (1 - transfer.ignoreDefenseObjPct / 100);
+              const nRemainDef = Math.max(0, nRealDef - p.ignoreDefense);
+              const nPen = 1 - Math.min(0.8, nRemainDef / (nRemainDef + PVP_DEF_COEFF));
+              const nCritRate = clamp(
+                1 / (1 + Math.exp(1 - (transfer.criticalStrike - p.targetCritResist) / PVP_CRIT_COEFF)) +
+                  p.criticalStrikeRatePct / 100,
+                0.05,
+                1
+              );
+              const nSchoolPct = clamp((p.schoolRestrainedPct - p.targetSchoolResistPct) / 100, -0.35, 0.30);
+              const nCritMult = Math.max((p.criticalStrikeHarmPct - p.targetCritDmgResistPct) / 100, 1.35);
+              const dmgReduce = Math.max(0, p.targetSkillDmgReducePct / 100);
+              const nAtkDmg =
+                (gradeCoeff + transfer.attack + p.schoolRestrained - p.targetSchoolResist + p.skillEnhancement) *
+                nPen;
+              const nD = Math.max(0, nAtkDmg) * (1 + nSchoolPct) * (1 - dmgReduce);
+              const nExp = nD * (1 + nCritRate * (nCritMult - 1));
+              return {
+                transfer,
+                currentDamage: result.expectation,
+                previewDamage: nExp,
+                onApply: () => {
+                  setP(prev => ({
+                    ...prev,
+                    attack: transfer.attack,
+                    criticalStrike: transfer.criticalStrike,
+                    ignoreDefenseObjPct: transfer.ignoreDefenseObjPct,
+                  }));
+                  setSelectedSchoolId(toSchool.id);
+                  setTargetSchoolId('none');
+                },
+              };
+            })()}
+          />
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <NumField label="Cấp độ" value={p.level} onChange={v => set('level', v)} />
-            <NumField label="Tấn Công" value={p.attack} onChange={v => set('attack', v)} accent="#dc2626" bonusText={totalAtkPct ? formatSignedPct(totalAtkPct) : undefined} />
+            <NumField
+              label="Tấn Công"
+              value={p.attack}
+              onChange={v => set('attack', v)}
+              accent="#dc2626"
+              bonusText={totalAtkPct ? formatSignedPct(totalAtkPct) : undefined}
+              bonusLines={buildPctBreakdownLines(
+                'Tấn Công',
+                totalAtkPct,
+                [
+                  ...(schoolBuff.attackPct ? [{ label: `Môn phái (${schoolBuff.label})`, value: schoolBuff.attackPct }] : []),
+                  ...extraBuff.sources.attackPct,
+                ],
+                p.attack
+              )}
+            />
             <NumField label="Phá Phòng" value={p.ignoreDefense} onChange={v => set('ignoreDefense', v)} accent="#1e40af" bonusText={extraBuff.ignoreDefFlat ? `${extraBuff.ignoreDefFlat > 0 ? '+' : ''}${fmtNum(extraBuff.ignoreDefFlat, 0)}` : undefined} />
-            <NumField label="Hội Tâm" value={p.criticalStrike} onChange={v => set('criticalStrike', v)} accent="#6b21a8" bonusText={totalCritPct ? formatSignedPct(totalCritPct) : extraBuff.critFlat ? `${extraBuff.critFlat > 0 ? '+' : ''}${fmtNum(extraBuff.critFlat, 0)}` : undefined} />
-            <NumField label="Tỷ lệ Hội Tâm thêm" value={p.criticalStrikeRatePct} onChange={v => set('criticalStrikeRatePct', v)} suffix="%" bonusText={extraBuff.critRatePct ? formatSignedPct(extraBuff.critRatePct) : undefined} />
-            <NumField label="Sát Thương Hội Tâm" value={p.criticalStrikeHarmPct} onChange={v => set('criticalStrikeHarmPct', v)} suffix="%" bonusText={extraBuff.critDmgPct ? formatSignedPct(extraBuff.critDmgPct) : undefined} />
+            <NumField
+              label="Hội Tâm"
+              value={p.criticalStrike}
+              onChange={v => set('criticalStrike', v)}
+              accent="#6b21a8"
+              bonusText={totalCritPct ? formatSignedPct(totalCritPct) : extraBuff.critFlat ? `${extraBuff.critFlat > 0 ? '+' : ''}${fmtNum(extraBuff.critFlat, 0)}` : undefined}
+              bonusLines={
+                totalCritPct
+                  ? buildPctBreakdownLines(
+                      'Hội Tâm',
+                      totalCritPct,
+                      [
+                        ...(schoolBuff.critPct ? [{ label: `Môn phái (${schoolBuff.label})`, value: schoolBuff.critPct }] : []),
+                        ...extraBuff.sources.critPct,
+                      ],
+                      p.criticalStrike
+                    )
+                  : undefined
+              }
+            />
+            <NumField
+              label="Tỷ lệ Hội Tâm thêm"
+              value={p.criticalStrikeRatePct}
+              onChange={v => set('criticalStrikeRatePct', v)}
+              suffix="%"
+              bonusText={extraBuff.critRatePct ? formatSignedPct(extraBuff.critRatePct) : undefined}
+              bonusLines={buildPctBreakdownLines('Tỷ lệ Hội Tâm thêm', extraBuff.critRatePct, extraBuff.sources.critRatePct)}
+            />
+            <NumField
+              label="Sát Thương Hội Tâm"
+              value={p.criticalStrikeHarmPct}
+              onChange={v => set('criticalStrikeHarmPct', v)}
+              suffix="%"
+              bonusText={extraBuff.critDmgPct ? formatSignedPct(extraBuff.critDmgPct) : undefined}
+              bonusLines={buildPctBreakdownLines('Sát Thương Hội Tâm', extraBuff.critDmgPct, extraBuff.sources.critDmgPct)}
+            />
             <NumField label="Khắc Chế Lưu Phái" value={p.schoolRestrained} onChange={v => set('schoolRestrained', v)} />
-            <NumField label="Khắc Chế Lưu Phái %" value={p.schoolRestrainedPct} onChange={v => set('schoolRestrainedPct', v)} suffix="%" bonusText={totalSchoolRestrainedPct ? formatSignedPct(totalSchoolRestrainedPct) : undefined} />
-            <NumField label="Bỏ Qua Phòng Ngự %" value={p.ignoreDefenseObjPct} onChange={v => set('ignoreDefenseObjPct', v)} suffix="%" bonusText={schoolBuff.ignoreDefObjPct ? formatSignedPct(schoolBuff.ignoreDefObjPct) : undefined} />
+            <NumField
+              label="Khắc Chế Lưu Phái %"
+              value={p.schoolRestrainedPct}
+              onChange={v => set('schoolRestrainedPct', v)}
+              suffix="%"
+              bonusText={totalSchoolRestrainedPct ? formatSignedPct(totalSchoolRestrainedPct) : undefined}
+              bonusLines={buildPctBreakdownLines('Khắc Chế Lưu Phái %', totalSchoolRestrainedPct, extraBuff.sources.schoolRestrainedPct)}
+            />
+            <NumField
+              label="Bỏ Qua Phòng Ngự %"
+              value={p.ignoreDefenseObjPct}
+              onChange={v => set('ignoreDefenseObjPct', v)}
+              suffix="%"
+              bonusText={schoolBuff.ignoreDefObjPct ? formatSignedPct(schoolBuff.ignoreDefObjPct) : undefined}
+              bonusLines={
+                schoolBuff.ignoreDefObjPct
+                  ? buildPctBreakdownLines(
+                      'Bỏ Qua Phòng Ngự %',
+                      schoolBuff.ignoreDefObjPct,
+                      [{ label: `Môn phái (${schoolBuff.label})`, value: schoolBuff.ignoreDefObjPct }],
+                      p.targetDefense
+                    )
+                  : undefined
+              }
+            />
             <NumField label="Hệ số kỹ năng %" value={p.skillMagnificationPct} onChange={v => set('skillMagnificationPct', v)} suffix="%" />
             <NumField label="Tỷ lệ Đỡ kỹ năng %" value={p.skillBlockRatioPct} onChange={v => set('skillBlockRatioPct', v)} suffix="%" />
           </div>
@@ -4254,17 +5038,17 @@ export default function QuyDoiChiSo() {
 
   return (
     <div
-      className="min-h-full py-6 md:py-8 px-4 md:px-6"
+      className="min-h-full py-6 md:py-8 2xl:py-10 px-4 md:px-6 2xl:px-10"
       style={{ backgroundColor: 'var(--bg-page)', color: 'var(--text-1)' }}
     >
-      <div className="max-w-[1280px] mx-auto space-y-5">
+      <div className="max-w-[1280px] xl:max-w-[1440px] 2xl:max-w-[1680px] mx-auto space-y-5 2xl:space-y-6">
 
         {/* Clean Tab Bar */}
         <motion.div
           variants={fadeUp}
           initial="hidden"
           animate="visible"
-          className="rounded-2xl border p-2 shadow-sm inline-flex flex-wrap items-center gap-1"
+          className="rounded-2xl border p-2 2xl:p-2.5 shadow-sm inline-flex flex-wrap items-center gap-1"
           style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
         >
           {TABS.map(tab => {
@@ -4274,7 +5058,7 @@ export default function QuyDoiChiSo() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className="relative flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold cursor-pointer transition-colors"
+                className="relative flex items-center gap-1.5 px-4 py-2 2xl:px-5 2xl:py-2.5 rounded-xl text-sm 2xl:text-[15px] font-bold cursor-pointer transition-colors"
                 style={{ color: active ? '#dc2626' : 'var(--text-2)' }}
               >
                 {active && (
