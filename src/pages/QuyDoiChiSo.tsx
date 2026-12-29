@@ -1863,10 +1863,178 @@ function ExtraAttributesPanel({
   );
 }
 
+interface MarginalGainItem {
+  key: 'atk' | 'pp' | 'crit' | 'restrain';
+  label: string;
+  delta: number;
+  gainPct: number;
+  color: string;
+  note?: string;
+}
+
+interface CompareDeltas {
+  atk: number;
+  pp: number;
+  crit: number;
+  restrain: number;
+}
+
+const DEFAULT_COMPARE_DELTAS: CompareDeltas = {
+  atk: 100,
+  pp: 100,
+  crit: 100,
+  restrain: 100,
+};
+
+function MarginalCompareBox({
+  deltas,
+  onDeltaChange,
+  onReset,
+  items,
+  targetName,
+  realDef,
+  defCoeffLabel,
+}: {
+  deltas: CompareDeltas;
+  onDeltaChange: (key: keyof CompareDeltas, val: number) => void;
+  onReset: () => void;
+  items: MarginalGainItem[];
+  targetName: string;
+  realDef: number;
+  defCoeffLabel: string;
+}) {
+  const bestGain = Math.max(...items.map(it => it.gainPct));
+  const isCustom =
+    deltas.atk !== 100 || deltas.pp !== 100 || deltas.crit !== 100 || deltas.restrain !== 100;
+
+  return (
+    <div
+      className="rounded-2xl border p-5 space-y-3.5 shadow-sm"
+      style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Swords size={15} style={{ color: '#dc2626' }} />
+          <span className="text-xs font-black uppercase tracking-widest" style={{ color: 'var(--text-3)' }}>
+            So sánh thực tế: Nhập số điểm cộng thêm cho từng chỉ số
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-medium hidden sm:inline" style={{ color: 'var(--text-3)' }}>
+            Ví dụ: +120 Tấn Công so với +180 Phá Phòng
+          </span>
+          {isCustom && (
+            <button
+              type="button"
+              onClick={onReset}
+              className="flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-semibold cursor-pointer border"
+              style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
+            >
+              <RotateCcw size={11} /> Đặt lại 100
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        {items.map(it => {
+          const isBest = bestGain > 0 && Math.abs(it.gainPct - bestGain) < 0.0001;
+          return (
+            <div
+              key={it.key}
+              className="rounded-xl px-3.5 py-3 border relative transition-colors flex flex-col justify-between gap-2"
+              style={{
+                backgroundColor: isBest ? 'rgba(22,163,74,0.08)' : 'var(--bg-sunken)',
+                borderColor: isBest ? 'rgba(22,163,74,0.45)' : 'var(--border)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-1.5">
+                <span className="text-xs font-bold truncate" style={{ color: 'var(--text-2)' }}>
+                  {it.label}
+                </span>
+                {isBest && (
+                  <span
+                    className="shrink-0 text-[10px] font-extrabold px-1.5 py-0.5 rounded-md leading-none"
+                    style={{ backgroundColor: 'rgba(22,163,74,0.16)', color: '#15803d' }}
+                  >
+                    Tối ưu nhất
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <div
+                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg border shrink-0"
+                  style={{
+                    backgroundColor: 'var(--bg-card)',
+                    borderColor: isBest ? 'rgba(22,163,74,0.40)' : 'var(--border)',
+                  }}
+                >
+                  <span className="text-xs font-extrabold" style={{ color: it.color }}>+</span>
+                  <SmartNumberInput
+                    value={it.delta}
+                    onChange={v => onDeltaChange(it.key, Math.max(0, v))}
+                    className="w-14 bg-transparent text-xs font-extrabold text-center outline-none"
+                    style={{
+                      color: it.color,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  />
+                </div>
+
+                <span className="text-xs font-semibold" style={{ color: 'var(--text-3)' }}>→</span>
+
+                <span
+                  className="text-lg font-extrabold leading-none"
+                  style={{
+                    color: it.gainPct <= 0 ? 'var(--text-3)' : it.color,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {it.gainPct > 0 ? `+${it.gainPct.toFixed(2)}%` : '+0.00%'}
+                </span>
+              </div>
+
+              <div className="text-[11px] leading-none truncate" style={{ color: 'var(--text-3)' }}>
+                {it.note ?? 'sát thương thực tế'}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div
+        className="rounded-xl px-4 py-3 border text-xs leading-relaxed space-y-2"
+        style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
+      >
+        <div className="space-y-0.5">
+          <div>
+            <strong style={{ color: '#dc2626' }}>• Tấn Công (giảm dần theo %):</strong>{' '}
+            <code>% tăng = (+Δ × (1 + % Tấn Công)) ÷ (Hệ số cấp + Tấn Công thực + Khắc Chế + Tăng Cường Kỹ Năng − Kháng)</code>
+          </div>
+          <div className="pl-3 text-[11.5px]" style={{ color: 'var(--text-3)' }}>
+            Tử số không đổi (<code>+{fmtNum(deltas.atk, 0)}</code> nhân hệ số <code>% Tấn Công</code>), nhưng mẫu số tăng lên khi chỉ số càng cao nên tỷ lệ <code>% tăng thêm</code> giảm dần.
+          </div>
+        </div>
+        <div className="space-y-0.5">
+          <div>
+            <strong style={{ color: '#1e40af' }}>• Phá Phòng (tăng dần đến trần):</strong>{' '}
+            <code>Xuyên thủ = 1 − min(0.8, D ÷ (D + {defCoeffLabel}))</code> với <code>D = max(0, Phòng Ngự thực − Phá Phòng)</code>
+          </div>
+          <div className="pl-3 text-[11.5px]" style={{ color: 'var(--text-3)' }}>
+            Khi Phá Phòng tăng, <code>D</code> giảm làm tỷ lệ <code>Xuyên thủ</code> tăng nhanh dần theo hàm phân số. Khi <code>Phá Phòng ≥ {fmtNum(realDef, 0)}</code> thì <code>D = 0</code> (đạt trần xuyên thủ <code>100%</code>), cộng thêm cho <code>+0.00%</code>.
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function PveCalculatorTab() {
   const [p, setP] = useState(DEFAULT_PVE);
   const [extra, setExtra] = useState<ExtraStats>(DEFAULT_EXTRA);
   const [showExtra, setShowExtra] = useState(true);
+  const [compareDeltas, setCompareDeltas] = useState<CompareDeltas>(DEFAULT_COMPARE_DELTAS);
   const [selectedBossId, setSelectedBossId] = useState(BOSS_PRESETS[0].id);
   const [selectedSchoolId, setSelectedSchoolId] = useState('none');
   const set = <K extends keyof typeof DEFAULT_PVE>(k: K, v: number) =>
@@ -1926,6 +2094,39 @@ function PveCalculatorTab() {
       (1 + effBonusDmgPct / 100) *
       (1 + (effSpeedPct / 100) * 0.5);
 
+    const calcPveGain = (dAtk: number, dIgnore: number, dCrit: number, dLeader: number) => {
+      if (finalDamage <= 0) return 0;
+      const nAtk = (p.attack + dAtk + extraBuff.attackFlat) * (1 + totalAtkPct / 100);
+      const nIgnore = p.ignoreDefense + dIgnore + extraBuff.ignoreDefFlat;
+      const nCrit = (p.criticalStrike + dCrit + extraBuff.critFlat) * (1 + totalCritPct / 100);
+      const nRemainDef = Math.max(0, realDef - nIgnore);
+      const nPen = 1 - Math.min(0.8, nRemainDef / (nRemainDef + PVE_DEF_COEFF));
+      const nCritRate = clamp(
+        1 / (1 + Math.exp(1 - (nCrit - p.bossCritResist) / PVE_CRIT_COEFF)) +
+          effCritRatePct / 100,
+        0.05,
+        1
+      );
+      const nBase =
+        (gradeCoeff + nAtk + (p.leaderRestrained + dLeader) + p.skillEnhancement - p.bossResist) *
+        nPen;
+      const nCritMult = 1 + nCritRate * (effCritHarm / 100 - 1);
+      const nDmg =
+        Math.max(0, nBase) *
+        nCritMult *
+        (1 + effLeaderPct / 100) *
+        (1 + effBonusDmgPct / 100) *
+        (1 + (effSpeedPct / 100) * 0.5);
+      return (nDmg / finalDamage - 1) * 100;
+    };
+
+    const marginal: MarginalGainItem[] = [
+      { key: 'atk', label: 'Tấn Công', delta: compareDeltas.atk, gainPct: calcPveGain(compareDeltas.atk, 0, 0, 0), color: '#dc2626', note: totalAtkPct ? `đã nhân +${fmtNum(totalAtkPct, 1)}%` : undefined },
+      { key: 'pp', label: 'Phá Phòng', delta: compareDeltas.pp, gainPct: calcPveGain(0, compareDeltas.pp, 0, 0), color: '#1e40af', note: remainDef <= 0 ? 'đã chạm trần 100%' : undefined },
+      { key: 'crit', label: 'Hội Tâm', delta: compareDeltas.crit, gainPct: calcPveGain(0, 0, compareDeltas.crit, 0), color: '#6b21a8', note: critRate >= 1 ? 'đã chạm trần 100%' : undefined },
+      { key: 'restrain', label: 'Khắc Chế Thủ Lĩnh', delta: compareDeltas.restrain, gainPct: calcPveGain(0, 0, 0, compareDeltas.restrain), color: '#15803d', note: undefined },
+    ];
+
     return {
       gradeCoeff,
       realDef,
@@ -1936,8 +2137,9 @@ function PveCalculatorTab() {
       baseAttackDamage,
       critMultiplier,
       finalDamage,
+      marginal,
     };
-  }, [p, schoolBuff, extraBuff, totalAtkPct, totalIgnoreDefObjPct, totalBonusDmgPct, totalLeaderPct, totalSpeedPct]);
+  }, [p, schoolBuff, extraBuff, totalAtkPct, totalIgnoreDefObjPct, totalBonusDmgPct, totalLeaderPct, totalSpeedPct, compareDeltas]);
 
   return (
     <div className="space-y-5">
@@ -2032,17 +2234,43 @@ function PveCalculatorTab() {
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {[
-                { label: 'Xuyên thủ', val: fmtPct(result.defensePenetrateRate), color: '#1e40af' },
-                { label: 'Tỷ lệ Hội Tâm', val: fmtPct(result.critRate), color: '#6b21a8' },
-                { label: 'Hệ số Bạo kích', val: `×${result.critMultiplier.toFixed(3)}`, color: '#b45309' },
-                { label: 'Hệ số cấp', val: fmtNum(result.gradeCoeff, 0), color: '#15803d' },
+                {
+                  label: 'Xuyên thủ',
+                  val: fmtPct(result.defensePenetrateRate),
+                  color: '#1e40af',
+                  tip:
+                    result.remainDef > 0
+                      ? `Tỷ lệ sát thương xuyên qua Phòng Ngự Boss (giới hạn từ 20% đến 100%). Đạt tối đa 100% khi Phá Phòng ≥ ${fmtNum(result.realDef, 0)} (hiện còn thiếu ${fmtNum(result.remainDef, 0)} Phá Phòng để xuyên thủ tối đa). Vượt quá mốc này không tăng thêm sát thương.`
+                      : `Đã đạt xuyên thủ tối đa 100%! (Phòng Ngự thực của Boss: ${fmtNum(result.realDef, 0)}). Cộng thêm Phá Phòng vượt mốc này sẽ không tăng thêm sát thương.`,
+                },
+                {
+                  label: 'Tỷ lệ Hội Tâm',
+                  val: fmtPct(result.critRate),
+                  color: '#6b21a8',
+                  tip: 'Xác suất nổ Hội Tâm thực tế sau khi trừ Kháng Hội Tâm của Boss (giới hạn từ 5% đến 100%).',
+                },
+                {
+                  label: 'Hệ số Bạo kích',
+                  val: `×${result.critMultiplier.toFixed(3)}`,
+                  color: '#b45309',
+                  tip: 'Hệ số nhân sát thương kỳ vọng từ Hội Tâm = 1 + Tỷ lệ Hội Tâm × (Sát Thương Hội Tâm − 1).',
+                },
+                {
+                  label: 'Hệ số cấp',
+                  val: fmtNum(result.gradeCoeff, 0),
+                  color: '#15803d',
+                  tip: 'Điểm cộng thêm theo cấp độ nhân vật: 8 × (Cấp − 75) − 2.',
+                },
               ].map(m => (
                 <div
                   key={m.label}
                   className="rounded-lg p-2 border text-center"
                   style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
                 >
-                  <div className="text-xs font-semibold" style={{ color: 'var(--text-3)' }}>{m.label}</div>
+                  <div className="text-xs font-semibold flex items-center justify-center gap-1" style={{ color: 'var(--text-3)' }}>
+                    <span>{m.label}</span>
+                    <HelpTooltip text={m.tip} />
+                  </div>
                   <div className="text-base font-extrabold mt-0.5" style={{ color: m.color, fontVariantNumeric: 'tabular-nums' }}>
                     {m.val}
                   </div>
@@ -2052,6 +2280,17 @@ function PveCalculatorTab() {
           </div>
         </div>
       </div>
+
+      {/* So sánh hiệu quả điểm thực tế & Chú thích dễ hiểu (PVE) */}
+      <MarginalCompareBox
+        deltas={compareDeltas}
+        onDeltaChange={(key, val) => setCompareDeltas(prev => ({ ...prev, [key]: val }))}
+        onReset={() => setCompareDeltas(DEFAULT_COMPARE_DELTAS)}
+        items={result.marginal}
+        targetName="Boss"
+        realDef={result.realDef}
+        defCoeffLabel="1.5 × 72^1.8"
+      />
 
       {/* Collapsible Thuộc Tính Bổ Sung (PVE) */}
       <ExtraAttributesPanel
@@ -2110,6 +2349,7 @@ function PvpCalculatorTab() {
   const [p, setP] = useState(DEFAULT_PVP);
   const [extra, setExtra] = useState<ExtraStats>(DEFAULT_EXTRA_PVP);
   const [showExtra, setShowExtra] = useState(true);
+  const [compareDeltas, setCompareDeltas] = useState<CompareDeltas>(DEFAULT_COMPARE_DELTAS);
   const [selectedSchoolId, setSelectedSchoolId] = useState('none');
   const set = <K extends keyof typeof DEFAULT_PVP>(k: K, v: number) =>
     setP(prev => ({ ...prev, [k]: v }));
@@ -2164,8 +2404,38 @@ function PvpCalculatorTab() {
     const critHit = normalHit * ((effCritHarm - p.targetCritDmgResistPct) / 100);
     const survivability = expectation > 0 ? p.targetHealth / (expectation * 0.5) : 0;
 
+    const calcPvpGain = (dAtk: number, dIgnore: number, dCrit: number, dSchool: number) => {
+      if (expectation <= 0) return 0;
+      const nAtk = (p.attack + dAtk + extraBuff.attackFlat) * (1 + totalAtkPct / 100);
+      const nIgnore = p.ignoreDefense + dIgnore + extraBuff.ignoreDefFlat;
+      const nCrit = (p.criticalStrike + dCrit + extraBuff.critFlat) * (1 + totalCritPct / 100);
+      const nRemainDef = Math.max(0, realDef - nIgnore);
+      const nPen = 1 - Math.min(0.8, nRemainDef / (nRemainDef + PVP_DEF_COEFF));
+      const nCritRate = clamp(
+        1 / (1 + Math.exp(1 - (nCrit - p.targetCritResist) / PVP_CRIT_COEFF)) +
+          effCritRatePct / 100,
+        0.05,
+        1
+      );
+      const nAtkDmg =
+        (gradeCoeff + nAtk + (p.schoolRestrained + dSchool) - p.targetSchoolResist + p.skillEnhancement) *
+        nPen;
+      const nD = Math.max(0, nAtkDmg) * (1 + schoolPct) * (1 - dmgReduce) * (1 + effBonusDmgPct / 100);
+      const nExp = nD * (1 + nCritRate * (effectiveCritMult - 1)) * (1 + (effSpeedPct / 100) * 0.5);
+      return (nExp / expectation - 1) * 100;
+    };
+
+    const marginal: MarginalGainItem[] = [
+      { key: 'atk', label: 'Tấn Công', delta: compareDeltas.atk, gainPct: calcPvpGain(compareDeltas.atk, 0, 0, 0), color: '#dc2626', note: totalAtkPct ? `đã nhân +${fmtNum(totalAtkPct, 1)}%` : undefined },
+      { key: 'pp', label: 'Phá Phòng', delta: compareDeltas.pp, gainPct: calcPvpGain(0, compareDeltas.pp, 0, 0), color: '#1e40af', note: remainDef <= 0 ? 'đã chạm trần 100%' : undefined },
+      { key: 'crit', label: 'Hội Tâm', delta: compareDeltas.crit, gainPct: calcPvpGain(0, 0, compareDeltas.crit, 0), color: '#6b21a8', note: critRate >= 1 ? 'đã chạm trần 100%' : undefined },
+      { key: 'restrain', label: 'Khắc Chế Lưu Phái', delta: compareDeltas.restrain, gainPct: calcPvpGain(0, 0, 0, compareDeltas.restrain), color: '#15803d', note: undefined },
+    ];
+
     return {
       gradeCoeff,
+      realDef,
+      remainDef,
       defensePenetrateRate,
       critRate,
       schoolPct,
@@ -2175,8 +2445,9 @@ function PvpCalculatorTab() {
       normalHit,
       critHit,
       survivability,
+      marginal,
     };
-  }, [p, schoolBuff, extraBuff, totalAtkPct, totalCritPct, totalBonusDmgPct, totalSchoolRestrainedPct]);
+  }, [p, schoolBuff, extraBuff, totalAtkPct, totalCritPct, totalBonusDmgPct, totalSchoolRestrainedPct, compareDeltas]);
 
   return (
     <div className="space-y-5">
@@ -2339,6 +2610,17 @@ function PvpCalculatorTab() {
           </div>
         </div>
       </div>
+
+      {/* So sánh hiệu quả điểm thực tế & Chú thích dễ hiểu (PVP) */}
+      <MarginalCompareBox
+        deltas={compareDeltas}
+        onDeltaChange={(key, val) => setCompareDeltas(prev => ({ ...prev, [key]: val }))}
+        onReset={() => setCompareDeltas(DEFAULT_COMPARE_DELTAS)}
+        items={result.marginal}
+        targetName="đối thủ"
+        realDef={result.realDef}
+        defCoeffLabel="1.5 × 66^1.8"
+      />
 
       {/* Collapsible Thuộc Tính Bổ Sung (PVP) */}
       <ExtraAttributesPanel
