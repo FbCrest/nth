@@ -2131,13 +2131,35 @@ function PveCalculatorTab() {
       { key: 'restrain', label: 'Khắc Chế Thủ Lĩnh', delta: compareDeltas.restrain, gainPct: calcPveGain(0, 0, 0, compareDeltas.restrain), color: '#15803d', note: undefined },
     ];
 
+    const calcCritNeeded = (targetRate: number): number | null => {
+      const pSig = targetRate - effCritRatePct / 100;
+      if (pSig <= 0) return 0;
+      if (pSig >= 1) return null;
+      return Math.ceil(p.bossCritResist + PVE_CRIT_COEFF * (1 - Math.log(1 / pSig - 1)));
+    };
+    const nextCritTarget =
+      critRate >= 1
+        ? null
+        : critRate < 0.6
+          ? 0.6
+          : critRate < 0.8
+            ? 0.8
+            : critRate < 0.9
+              ? 0.9
+              : 0.95;
+    const critNeededForNext = nextCritTarget !== null ? calcCritNeeded(nextCritTarget) : null;
+
     return {
       gradeCoeff,
       realDef,
       remainDef,
+      effIgnoreDef,
+      effCrit,
       defenseReduction,
       defensePenetrateRate,
       critRate,
+      nextCritTarget,
+      critNeededForNext,
       baseAttackDamage,
       critMultiplier,
       finalDamage,
@@ -2219,6 +2241,88 @@ function PveCalculatorTab() {
               <NumField label="Phòng Ngự Boss" value={p.bossDefense} onChange={v => set('bossDefense', v)} accent="#1e40af" />
               <NumField label="Chống Đỡ / Kháng" value={p.bossResist} onChange={v => set('bossResist', v)} />
               <NumField label="Kháng Hội Tâm" value={p.bossCritResist} onChange={v => set('bossCritResist', v)} />
+            </div>
+
+            {/* 2 thanh tiến độ chạm trần Boss */}
+            <div className="space-y-3 pt-1">
+              {/* Bar 1: Phá Phòng / Phòng Ngự thực của Boss */}
+              {(() => {
+                const ppRatio = result.realDef > 0 ? clamp((result.effIgnoreDef / result.realDef) * 100, 0, 100) : 100;
+                const isCapped = result.remainDef <= 0;
+                return (
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-bold" style={{ color: 'var(--text-2)' }}>
+                        Phá Phòng / Phòng Ngự Boss
+                      </span>
+                      <span className="font-extrabold" style={{ color: isCapped ? '#15803d' : '#1e40af', fontVariantNumeric: 'tabular-nums' }}>
+                        {fmtNum(result.effIgnoreDef, 0)} / {fmtNum(result.realDef, 0)} ({ppRatio.toFixed(1)}%)
+                      </span>
+                    </div>
+                    <div className="h-2.5 w-full rounded-full overflow-hidden border" style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)' }}>
+                      <motion.div
+                        className="h-full rounded-full"
+                        initial={false}
+                        animate={{ width: `${ppRatio}%` }}
+                        transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                        style={{
+                          background: isCapped
+                            ? 'linear-gradient(90deg, #16a34a, #22c55e)'
+                            : 'linear-gradient(90deg, #1e40af, #3b82f6)',
+                        }}
+                      />
+                    </div>
+                    <div className="text-[11px]" style={{ color: 'var(--text-3)' }}>
+                      {isCapped
+                        ? 'Đã đạt xuyên thủ tối đa 100% — thêm Phá Phòng không tăng sát thương.'
+                        : `Còn thiếu ${fmtNum(result.remainDef, 0)} Phá Phòng để đạt xuyên thủ 100%.`}
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Bar 2: Tỷ lệ Hội Tâm thực tế */}
+              {(() => {
+                const critPct = clamp(result.critRate * 100, 0, 100);
+                const isCapped = result.critRate >= 1;
+                const diff = result.effCrit - p.bossCritResist;
+                const needMore =
+                  result.critNeededForNext !== null
+                    ? Math.max(0, result.critNeededForNext - result.effCrit)
+                    : null;
+                return (
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-bold" style={{ color: 'var(--text-2)' }}>
+                        Hội Tâm / Kháng Hội Tâm Boss
+                      </span>
+                      <span className="font-extrabold" style={{ color: isCapped ? '#15803d' : '#6b21a8', fontVariantNumeric: 'tabular-nums' }}>
+                        {fmtNum(result.effCrit, 0)} vs {fmtNum(p.bossCritResist, 0)} ({diff >= 0 ? `+${fmtNum(diff, 0)}` : fmtNum(diff, 0)})
+                      </span>
+                    </div>
+                    <div className="h-2.5 w-full rounded-full overflow-hidden border" style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)' }}>
+                      <motion.div
+                        className="h-full rounded-full"
+                        initial={false}
+                        animate={{ width: `${critPct}%` }}
+                        transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                        style={{
+                          background: isCapped
+                            ? 'linear-gradient(90deg, #16a34a, #22c55e)'
+                            : 'linear-gradient(90deg, #6b21a8, #a855f7)',
+                        }}
+                      />
+                    </div>
+                    <div className="text-[11px]" style={{ color: 'var(--text-3)' }}>
+                      {isCapped
+                        ? 'Đã đạt trần 100% Tỷ lệ Hội Tâm.'
+                        : result.nextCritTarget !== null && needMore !== null
+                          ? `Hiện đạt ${critPct.toFixed(2)}% — cần thêm khoảng ${fmtNum(needMore, 0)} Hội Tâm để lên ${Math.round(result.nextCritTarget * 100)}%.`
+                          : `Hiện đạt ${critPct.toFixed(2)}% Tỷ lệ Hội Tâm.`}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
 
