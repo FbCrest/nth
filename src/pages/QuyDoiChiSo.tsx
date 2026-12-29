@@ -2728,6 +2728,52 @@ function InternalSkillEarningsPanels({
   );
 }
 
+type StatsInputMode = 'final' | 'additive';
+
+function StatsModeToggle({
+  mode,
+  onChange,
+}: {
+  mode: StatsInputMode;
+  onChange: (m: StatsInputMode) => void;
+}) {
+  return (
+    <div
+      className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl border text-[11.5px]"
+      style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)' }}
+    >
+      <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: 'var(--text-2)' }}>
+        <span>Chế độ tính:</span>
+        <HelpTooltip text="• Đã gồm sẵn: coi các số bạn gõ trong ô là chỉ số tổng kết cuối cùng trên bảng nhân vật; các badge xanh/đỏ chỉ hiển thị tham khảo, không cộng trùng vào sát thương.\n• Tự cộng thêm: tự cộng/nhân toàn bộ buff từ môn phái, trang bị, Chu Thiên và Nội Công lên trên số bạn nhập." />
+      </span>
+      <div className="inline-flex rounded-lg p-0.5 border" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}>
+        <button
+          type="button"
+          onClick={() => onChange('final')}
+          className="px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-colors"
+          style={{
+            backgroundColor: mode === 'final' ? 'rgba(22,163,74,0.12)' : 'transparent',
+            color: mode === 'final' ? '#15803d' : 'var(--text-3)',
+          }}
+        >
+          Đã gồm sẵn
+        </button>
+        <button
+          type="button"
+          onClick={() => onChange('additive')}
+          className="px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-colors"
+          style={{
+            backgroundColor: mode === 'additive' ? 'rgba(220,38,38,0.12)' : 'transparent',
+            color: mode === 'additive' ? '#dc2626' : 'var(--text-3)',
+          }}
+        >
+          Tự cộng thêm
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function PveCalculatorTab() {
   const [cachedPve] = useState(() =>
     readCache<{
@@ -2737,6 +2783,7 @@ function PveCalculatorTab() {
       compareDeltas?: Partial<CompareDeltas>;
       selectedBossId?: string;
       selectedSchoolId?: string;
+      statsMode?: StatsInputMode;
     }>(STORAGE_KEYS.pve)
   );
   const [p, setP] = useState(() => ({ ...DEFAULT_PVE, ...(cachedPve?.p ?? {}) }));
@@ -2754,6 +2801,9 @@ function PveCalculatorTab() {
   const [selectedSchoolId, setSelectedSchoolId] = useState(() =>
     typeof cachedPve?.selectedSchoolId === 'string' ? cachedPve.selectedSchoolId : 'none'
   );
+  const [statsMode, setStatsMode] = useState<StatsInputMode>(() =>
+    cachedPve?.statsMode === 'additive' ? 'additive' : 'final'
+  );
 
   useEffect(() => {
     writeCache(STORAGE_KEYS.pve, {
@@ -2763,8 +2813,9 @@ function PveCalculatorTab() {
       compareDeltas,
       selectedBossId,
       selectedSchoolId,
+      statsMode,
     });
-  }, [p, extra, showExtra, compareDeltas, selectedBossId, selectedSchoolId]);
+  }, [p, extra, showExtra, compareDeltas, selectedBossId, selectedSchoolId, statsMode]);
   const set = <K extends keyof typeof DEFAULT_PVE>(k: K, v: number) =>
     setP(prev => ({ ...prev, [k]: v }));
   const setEx = <K extends keyof ExtraStats>(k: K, v: ExtraStats[K]) =>
@@ -2787,18 +2838,31 @@ function PveCalculatorTab() {
   const totalLeaderPct = extraBuff.leaderRestrainedPct;
   const totalSpeedPct = schoolBuff.attackSpeedPct ?? 0;
 
+  const applyBuffs = statsMode === 'additive';
+  const appliedAtkPct = applyBuffs ? totalAtkPct : 0;
+  const appliedAtkFlat = applyBuffs ? extraBuff.attackFlat : 0;
+  const appliedIgnoreDefFlat = applyBuffs ? extraBuff.ignoreDefFlat : 0;
+  const appliedCritPct = applyBuffs ? totalCritPct : 0;
+  const appliedCritFlat = applyBuffs ? extraBuff.critFlat : 0;
+  const appliedCritRatePct = applyBuffs ? extraBuff.critRatePct : 0;
+  const appliedCritDmgPct = applyBuffs ? extraBuff.critDmgPct : 0;
+  const appliedIgnoreDefObjPct = applyBuffs ? totalIgnoreDefObjPct : p.ignoreDefenseObjPct;
+  const appliedBonusDmgPct = applyBuffs ? totalBonusDmgPct : 0;
+  const appliedLeaderPct = applyBuffs ? totalLeaderPct : 0;
+  const appliedSpeedPct = applyBuffs ? totalSpeedPct : 0;
+
   const result = useMemo(() => {
     const gradeCoeff = 8 * (p.level - 75) - 2;
-    const effAttack = (p.attack + extraBuff.attackFlat) * (1 + totalAtkPct / 100);
-    const effIgnoreDef = p.ignoreDefense + extraBuff.ignoreDefFlat;
-    const effCrit = (p.criticalStrike + extraBuff.critFlat) * (1 + totalCritPct / 100);
-    const effCritRatePct = p.criticalStrikeRatePct + extraBuff.critRatePct;
-    const effCritHarm = p.criticalStrikeHarmPct + extraBuff.critDmgPct;
-    const effBonusDmgPct = p.bonusDmgPct + totalBonusDmgPct;
-    const effLeaderPct = p.leaderRestrainedPct + totalLeaderPct;
-    const effSpeedPct = p.attackSpeedPct + totalSpeedPct;
+    const effAttack = (p.attack + appliedAtkFlat) * (1 + appliedAtkPct / 100);
+    const effIgnoreDef = p.ignoreDefense + appliedIgnoreDefFlat;
+    const effCrit = (p.criticalStrike + appliedCritFlat) * (1 + appliedCritPct / 100);
+    const effCritRatePct = p.criticalStrikeRatePct + appliedCritRatePct;
+    const effCritHarm = p.criticalStrikeHarmPct + appliedCritDmgPct;
+    const effBonusDmgPct = p.bonusDmgPct + appliedBonusDmgPct;
+    const effLeaderPct = p.leaderRestrainedPct + appliedLeaderPct;
+    const effSpeedPct = p.attackSpeedPct + appliedSpeedPct;
 
-    const realDef = p.bossDefense * (1 - totalIgnoreDefObjPct / 100);
+    const realDef = p.bossDefense * (1 - appliedIgnoreDefObjPct / 100);
     const remainDef = Math.max(0, realDef - effIgnoreDef);
     const defenseReduction = Math.min(0.8, remainDef / (remainDef + PVE_DEF_COEFF));
     const defensePenetrateRate = 1 - defenseReduction;
@@ -2824,9 +2888,9 @@ function PveCalculatorTab() {
 
     const calcPveGain = (dAtk: number, dIgnore: number, dCrit: number, dLeader: number) => {
       if (finalDamage <= 0) return 0;
-      const nAtk = (p.attack + dAtk + extraBuff.attackFlat) * (1 + totalAtkPct / 100);
-      const nIgnore = p.ignoreDefense + dIgnore + extraBuff.ignoreDefFlat;
-      const nCrit = (p.criticalStrike + dCrit + extraBuff.critFlat) * (1 + totalCritPct / 100);
+      const nAtk = (p.attack + dAtk + appliedAtkFlat) * (1 + appliedAtkPct / 100);
+      const nIgnore = p.ignoreDefense + dIgnore + appliedIgnoreDefFlat;
+      const nCrit = (p.criticalStrike + dCrit + appliedCritFlat) * (1 + appliedCritPct / 100);
       const nRemainDef = Math.max(0, realDef - nIgnore);
       const nPen = 1 - Math.min(0.8, nRemainDef / (nRemainDef + PVE_DEF_COEFF));
       const nCritRate = clamp(
@@ -2849,7 +2913,7 @@ function PveCalculatorTab() {
     };
 
     const marginal: MarginalGainItem[] = [
-      { key: 'atk', label: 'Tấn Công', delta: compareDeltas.atk, gainPct: calcPveGain(compareDeltas.atk, 0, 0, 0), color: '#dc2626', note: totalAtkPct ? `đã nhân +${fmtNum(totalAtkPct, 1)}%` : undefined },
+      { key: 'atk', label: 'Tấn Công', delta: compareDeltas.atk, gainPct: calcPveGain(compareDeltas.atk, 0, 0, 0), color: '#dc2626', note: appliedAtkPct ? `đã nhân +${fmtNum(appliedAtkPct, 1)}%` : undefined },
       { key: 'pp', label: 'Phá Phòng', delta: compareDeltas.pp, gainPct: calcPveGain(0, compareDeltas.pp, 0, 0), color: '#1e40af', note: remainDef <= 0 ? 'đã chạm trần 100%' : undefined },
       { key: 'crit', label: 'Hội Tâm', delta: compareDeltas.crit, gainPct: calcPveGain(0, 0, compareDeltas.crit, 0), color: '#6b21a8', note: critRate >= 1 ? 'đã chạm trần 100%' : undefined },
       { key: 'restrain', label: 'Khắc Chế Thủ Lĩnh', delta: compareDeltas.restrain, gainPct: calcPveGain(0, 0, 0, compareDeltas.restrain), color: '#15803d', note: undefined },
@@ -2889,7 +2953,7 @@ function PveCalculatorTab() {
       finalDamage,
       marginal,
     };
-  }, [p, schoolBuff, extraBuff, totalAtkPct, totalIgnoreDefObjPct, totalBonusDmgPct, totalLeaderPct, totalSpeedPct, compareDeltas]);
+  }, [p, schoolBuff, extraBuff, applyBuffs, appliedAtkPct, appliedAtkFlat, appliedIgnoreDefFlat, appliedCritPct, appliedCritFlat, appliedCritRatePct, appliedCritDmgPct, appliedIgnoreDefObjPct, appliedBonusDmgPct, appliedLeaderPct, appliedSpeedPct, compareDeltas]);
 
   return (
     <div className="space-y-5">
@@ -2917,6 +2981,7 @@ function PveCalculatorTab() {
                   selectedSchoolId,
                   selectedBossId,
                   compareDeltas,
+                  statsMode,
                 })}
                 onImport={data => {
                   if (data.p && typeof data.p === 'object') {
@@ -2927,6 +2992,7 @@ function PveCalculatorTab() {
                   }
                   if (typeof data.selectedSchoolId === 'string') setSelectedSchoolId(data.selectedSchoolId);
                   if (typeof data.selectedBossId === 'string') setSelectedBossId(data.selectedBossId);
+                  if (data.statsMode === 'final' || data.statsMode === 'additive') setStatsMode(data.statsMode);
                   if (data.compareDeltas && typeof data.compareDeltas === 'object') {
                     setCompareDeltas(prev => ({ ...prev, ...(data.compareDeltas as Partial<CompareDeltas>) }));
                   }
@@ -2942,6 +3008,7 @@ function PveCalculatorTab() {
               </button>
             </div>
           </div>
+          <StatsModeToggle mode={statsMode} onChange={setStatsMode} />
           <SchoolSelect value={selectedSchoolId} onChange={setSelectedSchoolId} />
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <NumField label="Cấp độ" value={p.level} onChange={v => set('level', v)} />
@@ -3174,15 +3241,15 @@ function PveCalculatorTab() {
         baseDamage={result.finalDamage}
         calcDamageWithDelta={delta => {
           const gradeCoeff = 8 * (p.level - 75) - 2;
-          const nAtkPct = totalAtkPct + (delta.attackPct ?? 0);
-          const nAtk = (p.attack + extraBuff.attackFlat + (delta.attackFlat ?? 0)) * (1 + nAtkPct / 100);
-          const nIgnore = p.ignoreDefense + extraBuff.ignoreDefFlat + (delta.ignoreDefFlat ?? 0);
-          const nCrit = (p.criticalStrike + extraBuff.critFlat + (delta.critFlat ?? 0)) * (1 + totalCritPct / 100);
-          const nCritRatePct = p.criticalStrikeRatePct + extraBuff.critRatePct + (delta.critRatePct ?? 0);
-          const nCritHarm = p.criticalStrikeHarmPct + extraBuff.critDmgPct + (delta.critDmgPct ?? 0);
-          const nLeaderPct = p.leaderRestrainedPct + totalLeaderPct + (delta.leaderRestrainedPct ?? 0);
-          const nBonusDmgPct = p.bonusDmgPct + totalBonusDmgPct + (delta.bonusDmgPct ?? 0);
-          const nSpeedPct = p.attackSpeedPct + totalSpeedPct;
+          const nAtkPct = appliedAtkPct + (delta.attackPct ?? 0);
+          const nAtk = (p.attack + appliedAtkFlat + (delta.attackFlat ?? 0)) * (1 + nAtkPct / 100);
+          const nIgnore = p.ignoreDefense + appliedIgnoreDefFlat + (delta.ignoreDefFlat ?? 0);
+          const nCrit = (p.criticalStrike + appliedCritFlat + (delta.critFlat ?? 0)) * (1 + appliedCritPct / 100);
+          const nCritRatePct = p.criticalStrikeRatePct + appliedCritRatePct + (delta.critRatePct ?? 0);
+          const nCritHarm = p.criticalStrikeHarmPct + appliedCritDmgPct + (delta.critDmgPct ?? 0);
+          const nLeaderPct = p.leaderRestrainedPct + appliedLeaderPct + (delta.leaderRestrainedPct ?? 0);
+          const nBonusDmgPct = p.bonusDmgPct + appliedBonusDmgPct + (delta.bonusDmgPct ?? 0);
+          const nSpeedPct = p.attackSpeedPct + appliedSpeedPct;
 
           const nRemainDef = Math.max(0, result.realDef - nIgnore);
           const nPen = 1 - Math.min(0.8, nRemainDef / (nRemainDef + PVE_DEF_COEFF));
@@ -3260,6 +3327,7 @@ function PvpCalculatorTab() {
       showExtra?: boolean;
       compareDeltas?: Partial<CompareDeltas>;
       selectedSchoolId?: string;
+      statsMode?: StatsInputMode;
     }>(STORAGE_KEYS.pvp)
   );
   const [p, setP] = useState(() => ({ ...DEFAULT_PVP, ...(cachedPvp?.p ?? {}) }));
@@ -3274,6 +3342,9 @@ function PvpCalculatorTab() {
   const [selectedSchoolId, setSelectedSchoolId] = useState(() =>
     typeof cachedPvp?.selectedSchoolId === 'string' ? cachedPvp.selectedSchoolId : 'none'
   );
+  const [statsMode, setStatsMode] = useState<StatsInputMode>(() =>
+    cachedPvp?.statsMode === 'additive' ? 'additive' : 'final'
+  );
 
   useEffect(() => {
     writeCache(STORAGE_KEYS.pvp, {
@@ -3282,8 +3353,9 @@ function PvpCalculatorTab() {
       showExtra,
       compareDeltas,
       selectedSchoolId,
+      statsMode,
     });
-  }, [p, extra, showExtra, compareDeltas, selectedSchoolId]);
+  }, [p, extra, showExtra, compareDeltas, selectedSchoolId, statsMode]);
   const set = <K extends keyof typeof DEFAULT_PVP>(k: K, v: number) =>
     setP(prev => ({ ...prev, [k]: v }));
 
@@ -3295,17 +3367,30 @@ function PvpCalculatorTab() {
   const totalBonusDmgPct = (schoolBuff.bonusDmgPct ?? 0) + extraBuff.bonusDmgPct;
   const totalSchoolRestrainedPct = extraBuff.schoolRestrainedPct;
 
+  const applyBuffs = statsMode === 'additive';
+  const appliedAtkPct = applyBuffs ? totalAtkPct : 0;
+  const appliedAtkFlat = applyBuffs ? extraBuff.attackFlat : 0;
+  const appliedIgnoreDefFlat = applyBuffs ? extraBuff.ignoreDefFlat : 0;
+  const appliedCritPct = applyBuffs ? totalCritPct : 0;
+  const appliedCritFlat = applyBuffs ? extraBuff.critFlat : 0;
+  const appliedCritRatePct = applyBuffs ? extraBuff.critRatePct : 0;
+  const appliedCritDmgPct = applyBuffs ? extraBuff.critDmgPct : 0;
+  const appliedSchoolRestrainedPct = applyBuffs ? totalSchoolRestrainedPct : 0;
+  const appliedIgnoreDefObjPct = applyBuffs ? p.ignoreDefenseObjPct + (schoolBuff.ignoreDefObjPct ?? 0) : p.ignoreDefenseObjPct;
+  const appliedBonusDmgPct = applyBuffs ? totalBonusDmgPct : 0;
+  const appliedSpeedPct = applyBuffs ? schoolBuff.attackSpeedPct ?? 0 : 0;
+
   const result = useMemo(() => {
     const gradeCoeff = 8 * (p.level - 75) - 2;
-    const effAttack = (p.attack + extraBuff.attackFlat) * (1 + totalAtkPct / 100);
-    const effIgnoreDef = p.ignoreDefense + extraBuff.ignoreDefFlat;
-    const effCrit = (p.criticalStrike + extraBuff.critFlat) * (1 + totalCritPct / 100);
-    const effCritRatePct = p.criticalStrikeRatePct + extraBuff.critRatePct;
-    const effCritHarm = p.criticalStrikeHarmPct + extraBuff.critDmgPct;
-    const effSchoolRestrainedPct = p.schoolRestrainedPct + totalSchoolRestrainedPct;
-    const effIgnoreDefObjPct = p.ignoreDefenseObjPct + (schoolBuff.ignoreDefObjPct ?? 0);
-    const effBonusDmgPct = totalBonusDmgPct;
-    const effSpeedPct = schoolBuff.attackSpeedPct ?? 0;
+    const effAttack = (p.attack + appliedAtkFlat) * (1 + appliedAtkPct / 100);
+    const effIgnoreDef = p.ignoreDefense + appliedIgnoreDefFlat;
+    const effCrit = (p.criticalStrike + appliedCritFlat) * (1 + appliedCritPct / 100);
+    const effCritRatePct = p.criticalStrikeRatePct + appliedCritRatePct;
+    const effCritHarm = p.criticalStrikeHarmPct + appliedCritDmgPct;
+    const effSchoolRestrainedPct = p.schoolRestrainedPct + appliedSchoolRestrainedPct;
+    const effIgnoreDefObjPct = appliedIgnoreDefObjPct;
+    const effBonusDmgPct = appliedBonusDmgPct;
+    const effSpeedPct = appliedSpeedPct;
 
     const realDef = p.targetDefense * (1 - effIgnoreDefObjPct / 100);
     const remainDef = Math.max(0, realDef - effIgnoreDef);
@@ -3339,9 +3424,9 @@ function PvpCalculatorTab() {
 
     const calcPvpGain = (dAtk: number, dIgnore: number, dCrit: number, dSchool: number) => {
       if (expectation <= 0) return 0;
-      const nAtk = (p.attack + dAtk + extraBuff.attackFlat) * (1 + totalAtkPct / 100);
-      const nIgnore = p.ignoreDefense + dIgnore + extraBuff.ignoreDefFlat;
-      const nCrit = (p.criticalStrike + dCrit + extraBuff.critFlat) * (1 + totalCritPct / 100);
+      const nAtk = (p.attack + dAtk + appliedAtkFlat) * (1 + appliedAtkPct / 100);
+      const nIgnore = p.ignoreDefense + dIgnore + appliedIgnoreDefFlat;
+      const nCrit = (p.criticalStrike + dCrit + appliedCritFlat) * (1 + appliedCritPct / 100);
       const nRemainDef = Math.max(0, realDef - nIgnore);
       const nPen = 1 - Math.min(0.8, nRemainDef / (nRemainDef + PVP_DEF_COEFF));
       const nCritRate = clamp(
@@ -3359,7 +3444,7 @@ function PvpCalculatorTab() {
     };
 
     const marginal: MarginalGainItem[] = [
-      { key: 'atk', label: 'Tấn Công', delta: compareDeltas.atk, gainPct: calcPvpGain(compareDeltas.atk, 0, 0, 0), color: '#dc2626', note: totalAtkPct ? `đã nhân +${fmtNum(totalAtkPct, 1)}%` : undefined },
+      { key: 'atk', label: 'Tấn Công', delta: compareDeltas.atk, gainPct: calcPvpGain(compareDeltas.atk, 0, 0, 0), color: '#dc2626', note: appliedAtkPct ? `đã nhân +${fmtNum(appliedAtkPct, 1)}%` : undefined },
       { key: 'pp', label: 'Phá Phòng', delta: compareDeltas.pp, gainPct: calcPvpGain(0, compareDeltas.pp, 0, 0), color: '#1e40af', note: remainDef <= 0 ? 'đã chạm trần 100%' : undefined },
       { key: 'crit', label: 'Hội Tâm', delta: compareDeltas.crit, gainPct: calcPvpGain(0, 0, compareDeltas.crit, 0), color: '#6b21a8', note: critRate >= 1 ? 'đã chạm trần 100%' : undefined },
       { key: 'restrain', label: 'Khắc Chế Lưu Phái', delta: compareDeltas.restrain, gainPct: calcPvpGain(0, 0, 0, compareDeltas.restrain), color: '#15803d', note: undefined },
@@ -3380,7 +3465,7 @@ function PvpCalculatorTab() {
       survivability,
       marginal,
     };
-  }, [p, schoolBuff, extraBuff, totalAtkPct, totalCritPct, totalBonusDmgPct, totalSchoolRestrainedPct, compareDeltas]);
+  }, [p, schoolBuff, extraBuff, applyBuffs, appliedAtkPct, appliedAtkFlat, appliedIgnoreDefFlat, appliedCritPct, appliedCritFlat, appliedCritRatePct, appliedCritDmgPct, appliedSchoolRestrainedPct, appliedIgnoreDefObjPct, appliedBonusDmgPct, appliedSpeedPct, compareDeltas]);
 
   return (
     <div className="space-y-5">
@@ -3407,6 +3492,7 @@ function PvpCalculatorTab() {
                   extra,
                   selectedSchoolId,
                   compareDeltas,
+                  statsMode,
                 })}
                 onImport={data => {
                   if (data.p && typeof data.p === 'object') {
@@ -3416,6 +3502,7 @@ function PvpCalculatorTab() {
                     setExtra(prev => ({ ...prev, ...(data.extra as Partial<ExtraStats>) }));
                   }
                   if (typeof data.selectedSchoolId === 'string') setSelectedSchoolId(data.selectedSchoolId);
+                  if (data.statsMode === 'final' || data.statsMode === 'additive') setStatsMode(data.statsMode);
                   if (data.compareDeltas && typeof data.compareDeltas === 'object') {
                     setCompareDeltas(prev => ({ ...prev, ...(data.compareDeltas as Partial<CompareDeltas>) }));
                   }
@@ -3431,6 +3518,7 @@ function PvpCalculatorTab() {
               </button>
             </div>
           </div>
+          <StatsModeToggle mode={statsMode} onChange={setStatsMode} />
           <SchoolSelect value={selectedSchoolId} onChange={setSelectedSchoolId} />
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <NumField label="Cấp độ" value={p.level} onChange={v => set('level', v)} />
@@ -3603,15 +3691,15 @@ function PvpCalculatorTab() {
         baseDamage={result.expectation}
         calcDamageWithDelta={delta => {
           const gradeCoeff = 8 * (p.level - 75) - 2;
-          const nAtkPct = totalAtkPct + (delta.attackPct ?? 0);
-          const nAtk = (p.attack + extraBuff.attackFlat + (delta.attackFlat ?? 0)) * (1 + nAtkPct / 100);
-          const nIgnore = p.ignoreDefense + extraBuff.ignoreDefFlat + (delta.ignoreDefFlat ?? 0);
-          const nCrit = (p.criticalStrike + extraBuff.critFlat + (delta.critFlat ?? 0)) * (1 + totalCritPct / 100);
-          const nCritRatePct = p.criticalStrikeRatePct + extraBuff.critRatePct + (delta.critRatePct ?? 0);
-          const nCritHarm = p.criticalStrikeHarmPct + extraBuff.critDmgPct + (delta.critDmgPct ?? 0);
-          const nSchoolRestrainedPct = p.schoolRestrainedPct + totalSchoolRestrainedPct + (delta.schoolRestrainedPct ?? 0);
-          const nBonusDmgPct = totalBonusDmgPct + (delta.bonusDmgPct ?? 0);
-          const nSpeedPct = schoolBuff.attackSpeedPct ?? 0;
+          const nAtkPct = appliedAtkPct + (delta.attackPct ?? 0);
+          const nAtk = (p.attack + appliedAtkFlat + (delta.attackFlat ?? 0)) * (1 + nAtkPct / 100);
+          const nIgnore = p.ignoreDefense + appliedIgnoreDefFlat + (delta.ignoreDefFlat ?? 0);
+          const nCrit = (p.criticalStrike + appliedCritFlat + (delta.critFlat ?? 0)) * (1 + appliedCritPct / 100);
+          const nCritRatePct = p.criticalStrikeRatePct + appliedCritRatePct + (delta.critRatePct ?? 0);
+          const nCritHarm = p.criticalStrikeHarmPct + appliedCritDmgPct + (delta.critDmgPct ?? 0);
+          const nSchoolRestrainedPct = p.schoolRestrainedPct + appliedSchoolRestrainedPct + (delta.schoolRestrainedPct ?? 0);
+          const nBonusDmgPct = appliedBonusDmgPct + (delta.bonusDmgPct ?? 0);
+          const nSpeedPct = appliedSpeedPct;
 
           const nRemainDef = Math.max(0, result.realDef - nIgnore);
           const nPen = 1 - Math.min(0.8, nRemainDef / (nRemainDef + PVP_DEF_COEFF));
