@@ -3,10 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { useRef } from 'react';
 import { BrowserRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import FontPreloader from './components/FontPreloader';
+import BackToTop from './components/BackToTop';
 import Home from './pages/Home';
 import DataGrid from './components/DataGrid';
 import ClassChangeCommand from './components/cau-lenh-doi-phai';
@@ -69,6 +71,7 @@ const categoryTitles: Record<string, string> = {
 function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
+  const mainScrollRef = useRef<HTMLElement>(null);
   const currentPage = location.pathname === '/' ? 'home' : location.pathname.slice(1);
   const isHome = currentPage === 'home';
 
@@ -87,7 +90,7 @@ function AppLayout() {
           <Footer />
         </>
       ) : (
-        <main className="flex-1 overflow-y-auto" style={{ backgroundColor: 'var(--bg-page)', height: 0 }}>
+        <main ref={mainScrollRef} className="flex-1 overflow-y-auto" style={{ backgroundColor: 'var(--bg-page)', height: 0 }}>
           <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100%' }}>
             <div style={{ flex: 1 }}>
               <Routes>
@@ -123,6 +126,7 @@ function AppLayout() {
             </div>
             <Footer />
           </div>
+          <BackToTop scrollContainerRef={mainScrollRef} resetKey={location.pathname} />
         </main>
       )}
     </div>
