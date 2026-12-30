@@ -526,7 +526,11 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
   // Determine page type
   const isNoiCongPage = isNoiCong || title === 'Nội công';
   const isGiangHoPage = title === 'Kỹ Năng Giang Hồ';
-  const isEnhancedPage = isNoiCongPage || isTuyetKy || isGiangHoPage;
+  const isEnhancedPage = true;
+  const sectCount = useMemo(
+    () => new Set(items.map(i => i.monPhai).filter(Boolean)).size,
+    [items]
+  );
   const itemSingularLabel = isNoiCongPage ? 'nội công' : isTuyetKy ? 'tuyệt kỹ' : 'kỹ năng';
   const getItemKey = (item: GameItem) => `${item.name}-${item.element ?? item.monPhai ?? ''}`;
   const getItemAccent = (item: GameItem) => (isNoiCongPage ? elAccent(item.element) : sectAccent(item.monPhai));
@@ -927,7 +931,8 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
               )}
             </div>
 
-            {/* Segmented pill: Loại */}
+            {/* Segmented pill: Loại (chỉ hiện khi trang có nhiều loại) */}
+            {segmentedTypes.length > 1 && (
             <div
               className="inline-flex items-center p-1 rounded-xl border"
               style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)' }}
@@ -977,6 +982,7 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
                 );
               })}
             </div>
+            )}
 
             <AnimatePresence>
               {(hasFilters || searchTerm.trim().length > 0) && (
@@ -1091,7 +1097,7 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
                   );
                 })}
               </div>
-            ) : (
+            ) : sectCount > 1 ? (
               <div ref={dropdownRef} className="relative flex items-center gap-2 shrink-0">
                 <span className="text-[10.5px] font-black uppercase tracking-wider" style={{ color: 'var(--text-3)' }}>
                   Phái
@@ -1279,7 +1285,7 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
                   );
                 })()}
               </div>
-            )}
+            ) : null}
 
             {activeQuickKeywords.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5">
@@ -1724,13 +1730,13 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
                           </>
                         )}
                       </>
-                    ) : isTuyetKy || isGiangHoPage ? (
+                    ) : (
                       <>
                         <SectPill sect={selectedItem.monPhai || selectedItem.category} />
                         {isTuyetKy && selectedItem.itemType && (
                           <ModePill type={selectedItem.itemType} />
                         )}
-                        {isGiangHoPage && selectedItem.itemType && !selectedItem.itemType.includes('·') && (
+                        {!isTuyetKy && selectedItem.itemType && !selectedItem.itemType.includes('·') && (
                           <ModePill type={selectedItem.itemType} />
                         )}
                         {selectedItem.stats && selectedItem.stats.length > 0 && (
@@ -1764,17 +1770,6 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
                           </>
                         )}
                       </>
-                    ) : (
-                      <span 
-                        className="inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-bold cursor-pointer overflow-hidden whitespace-nowrap shrink-0"
-                        style={{ 
-                          backgroundColor: 'rgba(239,68,68,0.1)', 
-                          color: '#dc2626',
-                          transition: 'filter 0.2s'
-                        }}
-                        onMouseEnter={e => (e.currentTarget as HTMLElement).style.filter = 'brightness(1.15)'}
-                        onMouseLeave={e => (e.currentTarget as HTMLElement).style.filter = 'brightness(1)'}
-                      >{selectedItem.monPhai || selectedItem.category}</span>
                     )}
                     {/* Tags (loại trùng với stats và đồng bộ kiểu pill) */}
                     {selectedItem.tags &&
