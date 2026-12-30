@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Search, ChevronDown, Check, X, LayoutGrid, List, GitCompareArrows } from 'lucide-react';
+import { Search, ChevronDown, Check, X, LayoutGrid, List, GitCompareArrows, Flame, Sword, Leaf, Droplets, Mountain, Infinity as InfinityIcon, Star } from 'lucide-react';
 import { GameItem } from '../types';
 
 interface DataGridProps { 
@@ -31,17 +31,99 @@ const rareBadge = (type?: string): { bg: string; color: string } => {
   return { bg: 'rgba(239,68,68,0.1)', color: '#dc2626' };  // đỏ cho Thường, PVE, PVP, etc.
 };
 
-const elAccent = (el?: string): { border: string; hoverBg: string; glow: string; color: string; bg: string; rainbow?: boolean } => {
-  if (!el) return { border: 'rgba(107,114,128,0.32)', hoverBg: 'rgba(107,114,128,0.05)', glow: 'rgba(107,114,128,0.18)', color: '#374151', bg: 'rgba(107,114,128,0.12)' };
-  if (el === 'Linh Hoạt') return { border: 'rgba(124,58,237,0.5)', hoverBg: 'rgba(124,58,237,0.06)', glow: 'rgba(124,58,237,0.22)', color: '#7c3aed', bg: 'rgba(124,58,237,0.12)', rainbow: true };
+const elAccent = (el?: string): { border: string; hoverBg: string; glow: string; color: string; bg: string; gradient: string; rainbow?: boolean } => {
+  if (!el) return { border: 'rgba(107,114,128,0.32)', hoverBg: 'rgba(107,114,128,0.05)', glow: 'rgba(107,114,128,0.18)', color: '#374151', bg: 'rgba(107,114,128,0.12)', gradient: 'linear-gradient(135deg, rgba(107,114,128,0.14), rgba(107,114,128,0.06))' };
+  if (el === 'Linh Hoạt') return { border: 'rgba(124,58,237,0.5)', hoverBg: 'rgba(124,58,237,0.06)', glow: 'rgba(124,58,237,0.22)', color: '#7c3aed', bg: 'rgba(124,58,237,0.12)', gradient: 'linear-gradient(135deg, #7c3aed, #2563eb)', rainbow: true };
   const primary = el.split(/[-–]/)[0].trim();
-  if (primary === 'Hỏa')  return { border: 'rgba(239,68,68,0.48)',  hoverBg: 'rgba(239,68,68,0.06)',  glow: 'rgba(239,68,68,0.22)',  color: '#b91c1c', bg: 'rgba(239,68,68,0.15)' };
-  if (primary === 'Kim')  return { border: 'rgba(234,179,8,0.52)',  hoverBg: 'rgba(234,179,8,0.07)',  glow: 'rgba(234,179,8,0.24)',  color: '#854d0e', bg: 'rgba(234,179,8,0.15)' };
-  if (primary === 'Mộc')  return { border: 'rgba(34,197,94,0.48)',  hoverBg: 'rgba(34,197,94,0.06)',  glow: 'rgba(34,197,94,0.22)',  color: '#15803d', bg: 'rgba(34,197,94,0.15)' };
-  if (primary === 'Thủy') return { border: 'rgba(59,130,246,0.48)', hoverBg: 'rgba(59,130,246,0.06)', glow: 'rgba(59,130,246,0.22)', color: '#1e40af', bg: 'rgba(59,130,246,0.15)' };
-  if (primary === 'Thổ')  return { border: 'rgba(180,120,60,0.5)',  hoverBg: 'rgba(180,120,60,0.08)', glow: 'rgba(180,120,60,0.22)', color: '#78350f', bg: 'rgba(180,120,60,0.15)' };
-  return { border: 'rgba(107,114,128,0.32)', hoverBg: 'rgba(107,114,128,0.05)', glow: 'rgba(107,114,128,0.18)', color: '#374151', bg: 'rgba(107,114,128,0.12)' };
+  if (primary === 'Hỏa')  return { border: 'rgba(239,68,68,0.42)',  hoverBg: 'rgba(239,68,68,0.06)',  glow: 'rgba(239,68,68,0.22)',  color: '#b91c1c', bg: 'rgba(239,68,68,0.13)',  gradient: 'linear-gradient(135deg, rgba(239,68,68,0.18), rgba(249,115,22,0.08))' };
+  if (primary === 'Kim')  return { border: 'rgba(234,179,8,0.5)',   hoverBg: 'rgba(234,179,8,0.07)',  glow: 'rgba(234,179,8,0.24)',  color: '#854d0e', bg: 'rgba(234,179,8,0.14)',  gradient: 'linear-gradient(135deg, rgba(234,179,8,0.2), rgba(245,158,11,0.08))' };
+  if (primary === 'Mộc')  return { border: 'rgba(34,197,94,0.44)',  hoverBg: 'rgba(34,197,94,0.06)',  glow: 'rgba(34,197,94,0.22)',  color: '#15803d', bg: 'rgba(34,197,94,0.13)',  gradient: 'linear-gradient(135deg, rgba(34,197,94,0.18), rgba(16,185,129,0.08))' };
+  if (primary === 'Thủy') return { border: 'rgba(59,130,246,0.44)', hoverBg: 'rgba(59,130,246,0.06)', glow: 'rgba(59,130,246,0.22)', color: '#1e40af', bg: 'rgba(59,130,246,0.13)', gradient: 'linear-gradient(135deg, rgba(59,130,246,0.18), rgba(14,165,233,0.08))' };
+  if (primary === 'Thổ')  return { border: 'rgba(180,120,60,0.48)', hoverBg: 'rgba(180,120,60,0.08)', glow: 'rgba(180,120,60,0.22)', color: '#78350f', bg: 'rgba(180,120,60,0.14)', gradient: 'linear-gradient(135deg, rgba(180,120,60,0.2), rgba(217,119,6,0.08))' };
+  return { border: 'rgba(107,114,128,0.32)', hoverBg: 'rgba(107,114,128,0.05)', glow: 'rgba(107,114,128,0.18)', color: '#374151', bg: 'rgba(107,114,128,0.12)', gradient: 'linear-gradient(135deg, rgba(107,114,128,0.14), rgba(107,114,128,0.06))' };
 };
+
+function ElementIcon({ element, size = 12 }: { element?: string; size?: number }) {
+  if (!element) return null;
+  if (element === 'Linh Hoạt') return <InfinityIcon size={size} className="shrink-0" />;
+  const primary = element.split(/[-–]/)[0].trim();
+  if (primary === 'Hỏa') return <Flame size={size} className="shrink-0" />;
+  if (primary === 'Kim') return <Sword size={size} className="shrink-0" />;
+  if (primary === 'Mộc') return <Leaf size={size} className="shrink-0" />;
+  if (primary === 'Thủy') return <Droplets size={size} className="shrink-0" />;
+  if (primary === 'Thổ') return <Mountain size={size} className="shrink-0" />;
+  return null;
+}
+
+function ElementPill({ element, showPrefix = false, size = 'md' }: { element?: string; showPrefix?: boolean; size?: 'sm' | 'md' }) {
+  const acc = elAccent(element);
+  const cls = size === 'sm'
+    ? 'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap shrink-0'
+    : 'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold whitespace-nowrap shrink-0';
+  if (acc.rainbow) {
+    return (
+      <span
+        className={`${cls} text-white`}
+        style={{
+          background: acc.gradient,
+          boxShadow: `0 2px 10px -2px ${acc.glow}`,
+        }}
+      >
+        <ElementIcon element={element} size={size === 'sm' ? 11 : 12} />
+        {element}
+      </span>
+    );
+  }
+  return (
+    <span
+      className={cls}
+      style={{
+        background: acc.gradient,
+        color: acc.color,
+        border: `1px solid ${acc.border}`,
+        boxShadow: `0 2px 8px -3px ${acc.glow}`,
+      }}
+    >
+      <ElementIcon element={element} size={size === 'sm' ? 11 : 12} />
+      {showPrefix && element ? `Hệ ${element}` : element || '—'}
+    </span>
+  );
+}
+
+function RarityPill({ type, hovered = false, size = 'md' }: { type?: string; hovered?: boolean; size?: 'sm' | 'md' }) {
+  const isRare = type === 'Hiếm';
+  const cls = size === 'sm'
+    ? 'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold whitespace-nowrap shrink-0'
+    : 'inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold whitespace-nowrap shrink-0';
+  if (isRare) {
+    return (
+      <span
+        className={`dg-rare-badge ${hovered ? 'is-shimmer' : ''} ${cls}`}
+        style={{
+          background: 'linear-gradient(135deg, rgba(168,85,247,0.22), rgba(217,70,239,0.14))',
+          color: '#7e22ce',
+          border: '1px solid rgba(168,85,247,0.48)',
+          boxShadow: '0 2px 10px -3px rgba(168,85,247,0.38)',
+        }}
+      >
+        <Star size={size === 'sm' ? 10 : 11} fill="currentColor" strokeWidth={2} className="shrink-0" />
+        <span className="relative z-10">{type}</span>
+      </span>
+    );
+  }
+  return (
+    <span
+      className={cls}
+      style={{
+        backgroundColor: 'var(--bg-sunken)',
+        color: 'var(--text-2)',
+        border: '1px solid var(--border)',
+      }}
+    >
+      {type || '—'}
+    </span>
+  );
+}
 
 const QUICK_ELEMENTS = ['Tất Cả', 'Hỏa', 'Kim', 'Mộc', 'Thủy', 'Thổ', 'Linh Hoạt'];
 const QUICK_KEYWORDS: { label: string; match: (item: GameItem) => boolean }[] = [
@@ -397,16 +479,16 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
     const elW = Math.max(
       measure('HỆ', 'bold 14px NghichThuyHan, sans-serif'),
       ...filteredItems.map(i => measure(i.monPhai || i.sect || i.element || '—', 'bold 12px NghichThuyHan, sans-serif')),
-    ) + pad + 16; // badge padding
+    ) + pad + (isNoiCongPage ? 38 : 16); // badge + icon padding
 
     // Cột Loại
     const typeW = Math.max(
       measure('LOẠI', 'bold 14px NghichThuyHan, sans-serif'),
       ...filteredItems.map(i => measure(i.itemType || i.sect || i.category || '—', 'bold 12px NghichThuyHan, sans-serif')),
-    ) + pad + 16;
+    ) + pad + (isNoiCongPage ? 38 : 16);
 
     return { img: 100, name: Math.ceil(nameW), el: Math.ceil(elW), type: Math.ceil(typeW) };
-  }, [filteredItems]);
+  }, [filteredItems, isNoiCongPage]);
 
   const DropdownFilter = ({ label, value, options, onSelect, id }: {
     label: string; value: string; options: Record<string, string[]> | null; onSelect: (v: string) => void; id: string;
@@ -529,6 +611,39 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
 
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="p-4 sm:p-6 w-full">
+      <style>{`
+        .dg-rare-badge {
+          position: relative;
+          overflow: hidden;
+        }
+        .dg-rare-badge::after {
+          content: '';
+          position: absolute;
+          top: 0;
+          left: -130%;
+          width: 75%;
+          height: 100%;
+          background: linear-gradient(
+            110deg,
+            transparent 0%,
+            rgba(255, 255, 255, 0.58) 50%,
+            transparent 100%
+          );
+          transform: skewX(-20deg);
+          pointer-events: none;
+        }
+        .dg-rare-badge.is-shimmer::after,
+        .dg-rare-badge:hover::after {
+          animation: dg-badge-shimmer 0.85s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+        }
+        @keyframes dg-badge-shimmer {
+          0% { left: -130%; }
+          100% { left: 160%; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .dg-rare-badge::after { display: none; }
+        }
+      `}</style>
       {/* Filters + Search */}
       {isNoiCongPage ? (
         <motion.div
@@ -752,6 +867,13 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
               })}
             </div>
           </div>
+
+          <div className="pt-2 border-t flex items-center gap-1.5 text-[11.5px]" style={{ borderColor: 'var(--border)', color: 'var(--text-3)' }}>
+            <GitCompareArrows size={12} style={{ color: '#dc2626' }} className="shrink-0" />
+            <span>
+              Giữ <kbd className="px-1.5 py-0.5 rounded border text-[10.5px] font-bold" style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-2)' }}>Ctrl</kbd> + click vào nội công để chọn so sánh (tối đa 3).
+            </span>
+          </div>
         </motion.div>
       ) : (
       <div className="mb-6 flex flex-col gap-3">
@@ -842,10 +964,23 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
                   transition={{ duration: 0.2 }}
                   onMouseEnter={() => setHoveredKey(rowKey)}
                   onMouseLeave={() => setHoveredKey(null)}
-                  onClick={() => setSelectedItem(item)}
-                  className="group relative rounded-2xl border p-4 flex flex-col gap-3 cursor-pointer transition-all duration-200"
+                  onClick={e => {
+                    if (e.ctrlKey || e.metaKey) {
+                      e.preventDefault();
+                      window.getSelection()?.removeAllRanges();
+                      toggleCompare(item);
+                      return;
+                    }
+                    setSelectedItem(item);
+                  }}
+                  title={isCompared ? 'Ctrl + Click để bỏ chọn so sánh' : compareDisabled ? 'Đã chọn tối đa 3 nội công' : 'Ctrl + Click để chọn so sánh'}
+                  className="group relative rounded-2xl border p-4 flex flex-col gap-3 cursor-pointer transition-all duration-200 select-none"
                   style={{
-                    backgroundColor: isHovered ? acc.hoverBg : 'var(--bg-card)',
+                    backgroundColor: isCompared
+                      ? 'rgba(220, 38, 38, 0.06)'
+                      : isHovered
+                        ? acc.hoverBg
+                        : 'var(--bg-card)',
                     borderColor: isCompared ? '#dc2626' : isHovered ? acc.border : 'var(--border)',
                     boxShadow: isCompared
                       ? '0 8px 24px -10px rgba(220,38,38,0.35)'
@@ -873,62 +1008,23 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
                     </div>
 
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <h3
-                            className="text-lg leading-tight truncate"
-                            style={{ color: 'var(--text-1)', fontFamily: 'var(--font-skill)', fontWeight: 100 }}
-                          >
-                            {item.name}
-                          </h3>
-                          {item.nameZh && (
-                            <p className="text-xs font-chinese truncate mt-0.5" style={{ color: 'var(--text-3)' }}>
-                              {item.nameZh}
-                            </p>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={e => {
-                            e.stopPropagation();
-                            toggleCompare(item);
-                          }}
-                          disabled={compareDisabled}
-                          title={compareDisabled ? 'Đã chọn tối đa 3 nội công' : isCompared ? 'Bỏ khỏi so sánh' : 'Thêm vào so sánh'}
-                          className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold border cursor-pointer transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-                          style={{
-                            backgroundColor: isCompared ? '#dc2626' : 'var(--bg-sunken)',
-                            borderColor: isCompared ? '#dc2626' : 'var(--border)',
-                            color: isCompared ? '#fff' : 'var(--text-2)',
-                          }}
+                      <div className="min-w-0">
+                        <h3
+                          className="text-lg leading-tight truncate"
+                          style={{ color: 'var(--text-1)', fontFamily: 'var(--font-skill)', fontWeight: 100 }}
                         >
-                          {isCompared ? <Check size={12} /> : <GitCompareArrows size={12} />}
-                          {isCompared ? 'Đã chọn' : 'So sánh'}
-                        </button>
+                          {item.name}
+                        </h3>
+                        {item.nameZh && (
+                          <p className="text-xs font-chinese truncate mt-0.5" style={{ color: 'var(--text-3)' }}>
+                            {item.nameZh}
+                          </p>
+                        )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                        {el.rainbow ? (
-                          <span
-                            className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold text-white"
-                            style={{ background: 'linear-gradient(135deg, #7c3aed, #2563eb)' }}
-                          >
-                            {item.element}
-                          </span>
-                        ) : (
-                          <span
-                            className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold border"
-                            style={{ backgroundColor: el.bg, color: el.color, borderColor: acc.border }}
-                          >
-                            {item.element || '—'}
-                          </span>
-                        )}
-                        <span
-                          className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold"
-                          style={{ backgroundColor: rr.bg, color: rr.color }}
-                        >
-                          {item.itemType || '—'}
-                        </span>
+                        <ElementPill element={item.element} size="sm" />
+                        <RarityPill type={item.itemType} hovered={isHovered} size="sm" />
                       </div>
                     </div>
                   </div>
@@ -1005,20 +1101,45 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
                     key={rowKey}
                     onMouseEnter={() => setHoveredKey(rowKey)}
                     onMouseLeave={() => setHoveredKey(null)}
+                    onClick={e => {
+                      if (!isNoiCongPage) return;
+                      if (e.ctrlKey || e.metaKey) {
+                        e.preventDefault();
+                        window.getSelection()?.removeAllRanges();
+                        toggleCompare(item);
+                      }
+                    }}
+                    title={isNoiCongPage ? (isCompared ? 'Ctrl + Click để bỏ chọn so sánh' : compareDisabled ? 'Đã chọn tối đa 3 nội công' : 'Ctrl + Click để chọn so sánh') : undefined}
                     style={{
                       borderBottom: `1px solid var(--border)`,
-                      backgroundColor: isNoiCongPage && isHovered ? acc.hoverBg : 'transparent',
-                      boxShadow: isNoiCongPage && isHovered ? `inset 3px 0 0 ${acc.border}` : 'none',
+                      backgroundColor: isNoiCongPage
+                        ? isCompared
+                          ? 'rgba(220, 38, 38, 0.08)'
+                          : isHovered
+                            ? acc.hoverBg
+                            : 'transparent'
+                        : 'transparent',
+                      boxShadow: isNoiCongPage
+                        ? isCompared
+                          ? 'inset 4px 0 0 #dc2626'
+                          : isHovered
+                            ? `inset 3px 0 0 ${acc.border}`
+                            : 'none'
+                        : 'none',
+                      cursor: isNoiCongPage ? 'pointer' : undefined,
                       transition: 'background-color 0.2s ease, box-shadow 0.2s ease',
                     }}
                   >
                     <td className="text-center py-2.5 px-2" style={{ borderRight: '1px solid var(--border)', overflow: 'hidden' }}>
                       <div
-                        onClick={() => setSelectedItem(item)}
+                        onClick={e => {
+                          if (isNoiCongPage && (e.ctrlKey || e.metaKey)) return;
+                          setSelectedItem(item);
+                        }}
                         className="w-20 h-20 mx-auto flex items-center justify-center cursor-pointer overflow-hidden rounded-xl"
                         style={{
-                          border: isNoiCongPage ? `1px solid ${acc.border}` : 'none',
-                          boxShadow: isNoiCongPage && isHovered ? `0 0 16px ${acc.glow}` : 'none',
+                          border: isNoiCongPage ? `1px solid ${isCompared ? '#dc2626' : acc.border}` : 'none',
+                          boxShadow: isNoiCongPage && isCompared ? '0 0 14px rgba(220,38,38,0.28)' : isNoiCongPage && isHovered ? `0 0 16px ${acc.glow}` : 'none',
                           transform: isHovered ? 'scale(1.06)' : 'scale(1)',
                           transition: 'transform 0.3s cubic-bezier(.25,.8,.25,1), box-shadow 0.25s ease',
                         }}
@@ -1030,72 +1151,19 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
                       <div className="flex flex-col items-center gap-0.5">
                         <span className="text-[22px] tracking-tight" style={{ color: 'color-mix(in srgb, var(--text-1) 75%, var(--text-2))', fontFamily: 'var(--font-skill)', fontWeight: 100, fontStyle: 'normal' }}>{item.name}</span>
                         {item.nameZh && <span className="text-base font-chinese" style={{ color: 'color-mix(in srgb, var(--text-1) 75%, var(--text-2))' }}>{item.nameZh}</span>}
-                        {isNoiCongPage && (
-                          <button
-                            type="button"
-                            onClick={() => toggleCompare(item)}
-                            disabled={compareDisabled}
-                            title={compareDisabled ? 'Đã chọn tối đa 3 nội công' : isCompared ? 'Bỏ khỏi so sánh' : 'Thêm vào so sánh'}
-                            className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border cursor-pointer transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-                            style={{
-                              backgroundColor: isCompared ? '#dc2626' : 'var(--bg-sunken)',
-                              borderColor: isCompared ? '#dc2626' : 'var(--border)',
-                              color: isCompared ? '#fff' : 'var(--text-2)',
-                            }}
-                          >
-                            {isCompared ? <Check size={11} /> : <GitCompareArrows size={11} />}
-                            {isCompared ? 'Đang chọn' : 'So sánh'}
-                          </button>
-                        )}
                       </div>
                     </td>
                     {isNoiCongPage ? (
                       <>
-                        <td className="px-5 py-4 text-center" style={{ borderRight: '1px solid var(--border)' }}>
-                          {el.rainbow ? (
-                            <span 
-                              className="inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-bold whitespace-nowrap text-white cursor-pointer overflow-hidden"
-                              style={{ 
-                                background: 'linear-gradient(135deg, #7c3aed, #2563eb)',
-                                transition: 'filter 0.2s'
-                              }}
-                              onMouseEnter={e => (e.currentTarget as HTMLElement).style.filter = 'brightness(1.15)'}
-                              onMouseLeave={e => (e.currentTarget as HTMLElement).style.filter = 'brightness(1)'}
-                            >
-                              {item.element}
-                            </span>
-                          ) : (
-                            <span 
-                              className="inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-bold whitespace-nowrap cursor-pointer overflow-hidden"
-                              style={{ 
-                                backgroundColor: el.bg, 
-                                color: el.color,
-                                boxShadow: '0 1px 3px rgba(0,0,0,0.12)',
-                                border: '1px solid rgba(255,255,255,0.1)',
-                                transition: 'filter 0.2s'
-                              }}
-                              onMouseEnter={e => (e.currentTarget as HTMLElement).style.filter = 'brightness(1.15)'}
-                              onMouseLeave={e => (e.currentTarget as HTMLElement).style.filter = 'brightness(1)'}
-                            >
-                              {item.element || '—'}
-                            </span>
-                          )}
+                        <td className="px-4 py-4 text-center" style={{ borderRight: '1px solid var(--border)' }}>
+                          <div className="flex items-center justify-center">
+                            <ElementPill element={item.element} />
+                          </div>
                         </td>
-                        <td className="px-5 py-4 text-center" style={{ borderRight: '1px solid var(--border)' }}>
-                          <span 
-                            className="inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-bold cursor-pointer overflow-hidden whitespace-nowrap"
-                            style={{ 
-                              backgroundColor: rr.bg, 
-                              color: rr.color,
-                              boxShadow: '0 1px 3px rgba(0,0,0,0.12)',
-                              border: '1px solid rgba(255,255,255,0.1)',
-                              transition: 'filter 0.2s'
-                            }}
-                            onMouseEnter={e => (e.currentTarget as HTMLElement).style.filter = 'brightness(1.15)'}
-                            onMouseLeave={e => (e.currentTarget as HTMLElement).style.filter = 'brightness(1)'}
-                          >
-                            {item.itemType || '—'}
-                          </span>
+                        <td className="px-4 py-4 text-center" style={{ borderRight: '1px solid var(--border)' }}>
+                          <div className="flex items-center justify-center">
+                            <RarityPill type={item.itemType} hovered={isHovered} />
+                          </div>
                         </td>
                       </>
                     ) : isTuyetKy ? (
@@ -1149,7 +1217,9 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
                         </span>
                       </td>
                     )}
-                    <td className="px-6 py-4 font-medium leading-relaxed max-w-md" style={{ color: 'var(--text-1)', fontSize: '14px' }}>{renderDetails(item)}</td>
+                    <td className="px-6 py-4 font-medium leading-relaxed max-w-md" style={{ color: 'var(--text-1)', fontSize: '14px' }}>
+                      {renderDetails(item)}
+                    </td>
                   </tr>
                 );
               }) : (
@@ -1197,45 +1267,43 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
                 <div className="flex-1 min-w-0">
                   <h3 className="text-xl leading-tight" style={{ color: 'var(--text-1)', fontFamily: 'var(--font-skill)', fontWeight: 'normal', fontStyle: 'normal' }}>{selectedItem.name}</h3>
                   {selectedItem.nameZh && <span className="text-base font-chinese" style={{ color: 'var(--text-3)' }}>{selectedItem.nameZh}</span>}
-                  <div className="mt-2.5 flex gap-1.5 items-center flex-nowrap overflow-x-auto" style={{ width: 'max-content' }}>
+                  <div className="mt-2.5 flex flex-wrap gap-1.5 items-center">
                     {isNoiCongPage ? (
                       <>
-                        {(() => { const s = elBadge(selectedItem.element); return s.rainbow ? (
-                          <span 
-                            className="inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-bold text-white cursor-pointer overflow-hidden whitespace-nowrap shrink-0"
-                            style={{ 
-                              background: 'linear-gradient(135deg,#7c3aed,#2563eb)',
-                              transition: 'filter 0.2s'
-                            }}
-                            onMouseEnter={e => (e.currentTarget as HTMLElement).style.filter = 'brightness(1.15)'}
-                            onMouseLeave={e => (e.currentTarget as HTMLElement).style.filter = 'brightness(1)'}
-                          >{selectedItem.element}</span>
-                        ) : (
-                          <span 
-                            className="inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-bold cursor-pointer overflow-hidden whitespace-nowrap shrink-0"
-                            style={{ 
-                              backgroundColor: s.bg, 
-                              color: s.color,
-                              transition: 'filter 0.2s'
-                            }}
-                            onMouseEnter={e => (e.currentTarget as HTMLElement).style.filter = 'brightness(1.15)'}
-                            onMouseLeave={e => (e.currentTarget as HTMLElement).style.filter = 'brightness(1)'}
-                          >Hệ {selectedItem.element}</span>
-                        ); })()}
+                        <ElementPill element={selectedItem.element} showPrefix />
                         {selectedItem.itemType && (
-                          <span 
-                            className="inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
-                            style={{ 
-                              backgroundColor: rareBadge(selectedItem.itemType).bg, 
-                              color: rareBadge(selectedItem.itemType).color,
-                              transition: 'filter 0.2s',
-                              whiteSpace: 'nowrap',
-                              wordBreak: 'keep-all',
-                              overflowWrap: 'normal'
-                            }}
-                            onMouseEnter={e => (e.currentTarget as HTMLElement).style.filter = 'brightness(1.15)'}
-                            onMouseLeave={e => (e.currentTarget as HTMLElement).style.filter = 'brightness(1)'}
-                          >{selectedItem.itemType}</span>
+                          <RarityPill type={selectedItem.itemType} hovered />
+                        )}
+                        {selectedItem.stats && selectedItem.stats.length > 0 && (
+                          <>
+                            <span
+                              className="w-px h-4 mx-1 shrink-0"
+                              style={{ backgroundColor: 'var(--border-strong)' }}
+                              aria-hidden="true"
+                            />
+                            {selectedItem.stats.map(st => {
+                              const acc = elAccent(selectedItem.element);
+                              const dotColor = acc.rainbow ? '#7c3aed' : acc.color;
+                              return (
+                                <span
+                                  key={st}
+                                  className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap shrink-0 transition-transform duration-150 hover:-translate-y-0.5"
+                                  style={{
+                                    background: 'linear-gradient(135deg, var(--bg-sunken), var(--bg-card))',
+                                    border: `1px solid var(--border-strong)`,
+                                    color: 'var(--text-1)',
+                                    boxShadow: '0 2px 6px -3px rgba(0,0,0,0.14)',
+                                  }}
+                                >
+                                  <span
+                                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                                    style={{ backgroundColor: dotColor, boxShadow: `0 0 6px ${dotColor}` }}
+                                  />
+                                  {st}
+                                </span>
+                              );
+                            })}
+                          </>
                         )}
                       </>
                     ) : isTuyetKy ? (
@@ -1577,18 +1645,8 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
                               </p>
                             )}
                             <div className="flex flex-wrap gap-1.5 mt-1.5">
-                              {el.rainbow ? (
-                                <span className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold text-white" style={{ background: 'linear-gradient(135deg,#7c3aed,#2563eb)' }}>
-                                  {item.element}
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold border" style={{ backgroundColor: el.bg, color: el.color, borderColor: acc.border }}>
-                                  {item.element || '—'}
-                                </span>
-                              )}
-                              <span className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold" style={{ backgroundColor: rr.bg, color: rr.color }}>
-                                {item.itemType || '—'}
-                              </span>
+                              <ElementPill element={item.element} size="sm" />
+                              <RarityPill type={item.itemType} size="sm" hovered />
                             </div>
                           </div>
                           <button
