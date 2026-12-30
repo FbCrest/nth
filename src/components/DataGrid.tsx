@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Search, ChevronDown, Check, X } from 'lucide-react';
+import { Search, ChevronDown, Check, X, LayoutGrid, List, GitCompareArrows } from 'lucide-react';
 import { GameItem } from '../types';
 
 interface DataGridProps { 
@@ -30,6 +30,91 @@ const rareBadge = (type?: string): { bg: string; color: string } => {
   if (type === 'Hiếm') return { bg: 'rgba(168,85,247,0.15)', color: '#6b21a8' };  // tím
   return { bg: 'rgba(239,68,68,0.1)', color: '#dc2626' };  // đỏ cho Thường, PVE, PVP, etc.
 };
+
+const elAccent = (el?: string): { border: string; hoverBg: string; glow: string; color: string; bg: string; rainbow?: boolean } => {
+  if (!el) return { border: 'rgba(107,114,128,0.32)', hoverBg: 'rgba(107,114,128,0.05)', glow: 'rgba(107,114,128,0.18)', color: '#374151', bg: 'rgba(107,114,128,0.12)' };
+  if (el === 'Linh Hoạt') return { border: 'rgba(124,58,237,0.5)', hoverBg: 'rgba(124,58,237,0.06)', glow: 'rgba(124,58,237,0.22)', color: '#7c3aed', bg: 'rgba(124,58,237,0.12)', rainbow: true };
+  const primary = el.split(/[-–]/)[0].trim();
+  if (primary === 'Hỏa')  return { border: 'rgba(239,68,68,0.48)',  hoverBg: 'rgba(239,68,68,0.06)',  glow: 'rgba(239,68,68,0.22)',  color: '#b91c1c', bg: 'rgba(239,68,68,0.15)' };
+  if (primary === 'Kim')  return { border: 'rgba(234,179,8,0.52)',  hoverBg: 'rgba(234,179,8,0.07)',  glow: 'rgba(234,179,8,0.24)',  color: '#854d0e', bg: 'rgba(234,179,8,0.15)' };
+  if (primary === 'Mộc')  return { border: 'rgba(34,197,94,0.48)',  hoverBg: 'rgba(34,197,94,0.06)',  glow: 'rgba(34,197,94,0.22)',  color: '#15803d', bg: 'rgba(34,197,94,0.15)' };
+  if (primary === 'Thủy') return { border: 'rgba(59,130,246,0.48)', hoverBg: 'rgba(59,130,246,0.06)', glow: 'rgba(59,130,246,0.22)', color: '#1e40af', bg: 'rgba(59,130,246,0.15)' };
+  if (primary === 'Thổ')  return { border: 'rgba(180,120,60,0.5)',  hoverBg: 'rgba(180,120,60,0.08)', glow: 'rgba(180,120,60,0.22)', color: '#78350f', bg: 'rgba(180,120,60,0.15)' };
+  return { border: 'rgba(107,114,128,0.32)', hoverBg: 'rgba(107,114,128,0.05)', glow: 'rgba(107,114,128,0.18)', color: '#374151', bg: 'rgba(107,114,128,0.12)' };
+};
+
+const QUICK_ELEMENTS = ['Tất Cả', 'Hỏa', 'Kim', 'Mộc', 'Thủy', 'Thổ', 'Linh Hoạt'];
+const QUICK_KEYWORDS: { label: string; match: (item: GameItem) => boolean }[] = [
+  {
+    label: 'Tăng Sát Thương',
+    match: item => {
+      const statsText = (item.stats ?? []).join(' ').toLowerCase();
+      const detailsText = (item.details ?? '').toLowerCase();
+      return (
+        statsText.includes('tăng sát thương') ||
+        statsText.includes('sát thương kỹ năng') ||
+        statsText.includes('sát thương phạm vi') ||
+        statsText.includes('gây sát thương') ||
+        statsText.includes('cường hóa toàn kỹ năng') ||
+        statsText === 'sát thương' ||
+        detailsText.includes('sát thương gây ra tăng') ||
+        detailsText.includes('sát thương/trị liệu tăng') ||
+        detailsText.includes('tăng cường toàn bộ kỹ năng')
+      );
+    },
+  },
+  {
+    label: 'Chí Mạng',
+    match: item => {
+      const all = `${(item.stats ?? []).join(' ')} ${item.details ?? ''}`.toLowerCase();
+      return (all.includes('chí mạng') && !all.includes('kháng chí mạng')) || all.includes('hội tâm');
+    },
+  },
+  {
+    label: 'Khắc Boss',
+    match: item => {
+      const all = `${(item.stats ?? []).join(' ')} ${item.details ?? ''}`.toLowerCase();
+      return all.includes('khắc boss') || all.includes('khắc chế boss') || all.includes('thủ lĩnh');
+    },
+  },
+  {
+    label: 'Khắc Phái',
+    match: item => {
+      const all = `${(item.stats ?? []).join(' ')} ${item.details ?? ''}`.toLowerCase();
+      return all.includes('khắc phái') || all.includes('khắc chế môn phái') || all.includes('khắc chế lưu phái') || all.includes('khắc chế toàn lưu phái');
+    },
+  },
+  {
+    label: 'Tấn Công',
+    match: item => {
+      const statsText = (item.stats ?? []).join(' ').toLowerCase();
+      const detailsText = (item.details ?? '').toLowerCase();
+      return statsText.includes('tấn công') || /tăng\s+[\d.,]+%\s+tấn công|tấn công\s+tăng/.test(detailsText);
+    },
+  },
+  {
+    label: 'Giảm Sát Thương',
+    match: item => {
+      const statsText = (item.stats ?? []).join(' ').toLowerCase();
+      const detailsText = (item.details ?? '').toLowerCase();
+      return statsText.includes('giảm sát thương') || statsText.includes('kháng chí mạng') || detailsText.includes('giảm sát thương phải chịu');
+    },
+  },
+  {
+    label: 'Trị Liệu',
+    match: item => {
+      const all = `${(item.stats ?? []).join(' ')} ${item.details ?? ''}`.toLowerCase();
+      return all.includes('trị liệu') || all.includes('hồi máu') || all.includes('hồi phục');
+    },
+  },
+  {
+    label: 'Khiên',
+    match: item => {
+      const all = `${(item.stats ?? []).join(' ')} ${item.details ?? ''}`.toLowerCase();
+      return all.includes('khiên') || all.includes('lá chắn');
+    },
+  },
+];
 
 // Component vùng nội dung có scroll + indicator
 function ScrollableContent({ children, label }: { children: React.ReactNode; label: string }) {
@@ -98,7 +183,37 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
   const [activeFilters, setActiveFilters] = useState({ name: 'Tất Cả', element: 'Tất Cả', type: 'Tất Cả', stat: 'Tất Cả' });
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [activeModalTab, setActiveModalTab] = useState<'detail' | 'stats' | 'upgrade'>('detail');
+  const [quickKeyword, setQuickKeyword] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<'table' | 'grid'>(() => {
+    try {
+      const saved = localStorage.getItem('nth_noicong_view_mode');
+      return saved === 'grid' ? 'grid' : 'table';
+    } catch {
+      return 'table';
+    }
+  });
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const [compareItems, setCompareItems] = useState<GameItem[]>([]);
+  const [compareOpen, setCompareOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('nth_noicong_view_mode', viewMode);
+    } catch {
+      // ignore storage errors
+    }
+  }, [viewMode]);
+
+  const toggleCompare = (item: GameItem) => {
+    setCompareItems(prev => {
+      const key = `${item.name}-${item.element ?? ''}`;
+      const exists = prev.some(i => `${i.name}-${i.element ?? ''}` === key);
+      if (exists) return prev.filter(i => `${i.name}-${i.element ?? ''}` !== key);
+      if (prev.length >= 3) return prev;
+      return [...prev, item];
+    });
+  };
 
   // Use external state if provided, otherwise use internal state
   const selectedItem = externalSelectedItem ?? internalSelectedItem;
@@ -215,12 +330,32 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
 
   const filteredItems = useMemo(() => items.filter(item => {
     const s = searchTerm.toLowerCase();
-    return (item.name.toLowerCase().includes(s) || item.nameZh?.toLowerCase().includes(s) || item.sect?.toLowerCase().includes(s) || item.monPhai?.toLowerCase().includes(s) || item.element?.toLowerCase().includes(s) || item.itemType?.toLowerCase().includes(s))
-      && (activeFilters.name === 'Tất Cả' || item.name === activeFilters.name)
-      && (activeFilters.element === 'Tất Cả' || (isNoiCongPage ? item.element === activeFilters.element : item.monPhai === activeFilters.element))
-      && (activeFilters.type === 'Tất Cả' || item.itemType === activeFilters.type)
-      && (activeFilters.stat === 'Tất Cả' || item.stats?.includes(activeFilters.stat));
-  }), [items, searchTerm, activeFilters, isNoiCongPage]);
+    const matchSearch =
+      !s ||
+      item.name.toLowerCase().includes(s) ||
+      item.nameZh?.toLowerCase().includes(s) ||
+      item.sect?.toLowerCase().includes(s) ||
+      item.monPhai?.toLowerCase().includes(s) ||
+      item.element?.toLowerCase().includes(s) ||
+      item.itemType?.toLowerCase().includes(s) ||
+      item.details?.toLowerCase().includes(s);
+    const matchElement =
+      activeFilters.element === 'Tất Cả' ||
+      (isNoiCongPage
+        ? item.element === activeFilters.element ||
+          (item.element?.split(/[-–]/)[0].trim() === activeFilters.element)
+        : item.monPhai === activeFilters.element);
+    const activeKw = quickKeyword ? QUICK_KEYWORDS.find(k => k.label === quickKeyword) : null;
+    const matchKeyword = !activeKw || activeKw.match(item);
+    return (
+      matchSearch &&
+      (activeFilters.name === 'Tất Cả' || item.name === activeFilters.name) &&
+      matchElement &&
+      (activeFilters.type === 'Tất Cả' || item.itemType === activeFilters.type) &&
+      (activeFilters.stat === 'Tất Cả' || item.stats?.includes(activeFilters.stat)) &&
+      matchKeyword
+    );
+  }), [items, searchTerm, activeFilters, isNoiCongPage, quickKeyword]);
 
   const uniqueValues = useMemo(() => {
     const grp = (list: string[]) => {
@@ -236,7 +371,9 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
     };
   }, [items, isNoiCongPage]);
 
-  const hasFilters = Object.values(activeFilters).some(v => v !== 'Tất Cả');
+  const hasFilters = Object.values(activeFilters).some(v => v !== 'Tất Cả') || quickKeyword !== null;
+
+  const renderDetails = (item: GameItem, _compact = false) => highlightText(item.details, item);
 
   // Tính width các cột dựa trên nội dung thực tế
   const colWidths = useMemo(() => {
@@ -392,7 +529,231 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
 
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="p-4 sm:p-6 w-full">
-      {/* Filters + Search cùng hàng */}
+      {/* Filters + Search */}
+      {isNoiCongPage ? (
+        <motion.div
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+          className="mb-6 rounded-2xl border p-3.5 sm:p-4 shadow-sm space-y-3"
+          style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+        >
+          {/* Hàng 1: Tìm kiếm · Loại (Hiếm/Thường) · Đếm kết quả · Bảng/Thẻ */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative flex-1 min-w-[200px] sm:max-w-[280px]">
+              <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--text-3)' }} />
+              <input
+                type="text"
+                placeholder="Tìm kiếm tên, hiệu ứng..."
+                value={searchTerm}
+                onChange={e => setSearchTerm(e.target.value)}
+                className="w-full pl-10 pr-9 py-2 rounded-xl text-sm outline-none border transition-all"
+                style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-1)' }}
+                onFocus={e => {
+                  e.currentTarget.style.borderColor = '#dc2626';
+                  e.currentTarget.style.boxShadow = '0 0 0 3px rgba(220,38,38,0.12)';
+                }}
+                onBlur={e => {
+                  e.currentTarget.style.borderColor = 'var(--border)';
+                  e.currentTarget.style.boxShadow = 'none';
+                }}
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm('')}
+                  aria-label="Xóa từ khóa"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-md cursor-pointer transition-colors"
+                  style={{ color: 'var(--text-3)' }}
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+
+            {/* Segmented pill: Tất Cả / Hiếm / Thường */}
+            <div
+              className="inline-flex items-center p-1 rounded-xl border"
+              style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)' }}
+              role="group"
+              aria-label="Loại nội công"
+            >
+              {(['Tất Cả', 'Hiếm', 'Thường'] as const).map(typeOpt => {
+                const isActive = activeFilters.type === typeOpt;
+                const activeBg =
+                  typeOpt === 'Hiếm'
+                    ? 'rgba(168,85,247,0.18)'
+                    : typeOpt === 'Thường'
+                      ? 'rgba(220,38,38,0.14)'
+                      : 'var(--bg-card)';
+                const activeColor =
+                  typeOpt === 'Hiếm'
+                    ? '#7e22ce'
+                    : typeOpt === 'Thường'
+                      ? '#dc2626'
+                      : 'var(--text-1)';
+                return (
+                  <button
+                    key={typeOpt}
+                    type="button"
+                    onClick={() => setActiveFilters(p => ({ ...p, type: typeOpt }))}
+                    className="relative px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors whitespace-nowrap"
+                    style={{ color: isActive ? activeColor : 'var(--text-3)' }}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="nc-type-pill"
+                        transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                        className="absolute inset-0 rounded-lg shadow-sm"
+                        style={{ backgroundColor: activeBg }}
+                      />
+                    )}
+                    <span className="relative z-10">{typeOpt}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <AnimatePresence>
+              {(hasFilters || searchTerm.trim().length > 0) && (
+                <motion.button
+                  type="button"
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  transition={{ duration: 0.16 }}
+                  onClick={() => {
+                    setActiveFilters({ name: 'Tất Cả', element: 'Tất Cả', type: 'Tất Cả', stat: 'Tất Cả' });
+                    setQuickKeyword(null);
+                    setSearchTerm('');
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl cursor-pointer transition-colors border"
+                  style={{
+                    color: '#dc2626',
+                    borderColor: 'rgba(220,38,38,0.28)',
+                    backgroundColor: 'rgba(220,38,38,0.06)',
+                  }}
+                >
+                  <X size={13} /> Xóa lọc
+                </motion.button>
+              )}
+            </AnimatePresence>
+
+            <div className="ml-auto flex items-center gap-2">
+              <span
+                className="text-xs font-semibold px-2.5 py-1.5 rounded-lg border whitespace-nowrap"
+                style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-2)', fontVariantNumeric: 'tabular-nums' }}
+              >
+                <strong style={{ color: 'var(--text-1)' }}>{filteredItems.length}</strong> / {items.length} nội công
+              </span>
+              <div
+                className="inline-flex items-center p-1 rounded-xl border"
+                style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)' }}
+                role="group"
+                aria-label="Chế độ hiển thị"
+              >
+                {([
+                  { id: 'table' as const, label: 'Bảng', Icon: List },
+                  { id: 'grid' as const, label: 'Thẻ', Icon: LayoutGrid },
+                ]).map(({ id, label, Icon }) => {
+                  const isActive = viewMode === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setViewMode(id)}
+                      className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors"
+                      style={{ color: isActive ? '#dc2626' : 'var(--text-3)' }}
+                    >
+                      {isActive && (
+                        <motion.span
+                          layoutId="nc-view-pill"
+                          transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                          className="absolute inset-0 rounded-lg shadow-sm"
+                          style={{ backgroundColor: 'var(--bg-card)' }}
+                        />
+                      )}
+                      <Icon size={14} className="relative z-10" />
+                      <span className="relative z-10">{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <div className="h-px w-full" style={{ backgroundColor: 'var(--border)' }} />
+
+          {/* Hàng 2: Chip lọc theo Hệ & Hiệu ứng nhanh */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10.5px] font-black uppercase tracking-wider mr-1" style={{ color: 'var(--text-3)' }}>
+                Hệ
+              </span>
+              {QUICK_ELEMENTS.map(chip => {
+                const isActive = activeFilters.element === chip;
+                const acc = chip === 'Tất Cả' ? null : elAccent(chip);
+                return (
+                  <motion.button
+                    key={chip}
+                    type="button"
+                    whileTap={{ scale: 0.94 }}
+                    onClick={() => setActiveFilters(p => ({ ...p, element: chip }))}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-all border"
+                    style={
+                      isActive
+                        ? chip === 'Linh Hoạt'
+                          ? { background: 'linear-gradient(135deg, #7c3aed, #2563eb)', borderColor: 'transparent', color: '#fff', boxShadow: '0 4px 12px rgba(124,58,237,0.3)' }
+                          : acc
+                            ? { backgroundColor: acc.bg, borderColor: acc.border, color: acc.color, boxShadow: `0 4px 12px ${acc.glow}` }
+                            : { backgroundColor: 'rgba(220,38,38,0.12)', borderColor: 'rgba(220,38,38,0.4)', color: '#dc2626' }
+                        : { backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-2)' }
+                    }
+                  >
+                    {acc && !isActive && (
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={
+                          acc.rainbow
+                            ? { background: 'linear-gradient(135deg, #7c3aed, #2563eb)' }
+                            : { backgroundColor: acc.color }
+                        }
+                      />
+                    )}
+                    {chip}
+                  </motion.button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10.5px] font-black uppercase tracking-wider mr-1" style={{ color: 'var(--text-3)' }}>
+                Hiệu ứng
+              </span>
+              {QUICK_KEYWORDS.map(kw => {
+                const isActive = quickKeyword === kw.label;
+                return (
+                  <motion.button
+                    key={kw.label}
+                    type="button"
+                    whileTap={{ scale: 0.94 }}
+                    onClick={() => setQuickKeyword(prev => (prev === kw.label ? null : kw.label))}
+                    className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-all border"
+                    style={{
+                      backgroundColor: isActive ? 'rgba(220,38,38,0.12)' : 'var(--bg-sunken)',
+                      borderColor: isActive ? 'rgba(220,38,38,0.42)' : 'var(--border)',
+                      color: isActive ? '#dc2626' : 'var(--text-2)',
+                      boxShadow: isActive ? '0 3px 10px rgba(220,38,38,0.16)' : 'none',
+                    }}
+                  >
+                    {kw.label}
+                  </motion.button>
+                );
+              })}
+            </div>
+          </div>
+        </motion.div>
+      ) : (
       <div className="mb-6 flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {/* Search */}
@@ -416,14 +777,7 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
           {/* Filters */}
           {uniqueValues && (
             <div ref={dropdownRef} className="flex flex-wrap items-center gap-2">
-              {isNoiCongPage ? (
-                <>
-                  <DropdownFilter id="name" label="Tên Nội Công" value={activeFilters.name} options={uniqueValues.names} onSelect={v => setActiveFilters(p => ({ ...p, name: v }))} />
-                  <DropdownFilter id="element" label="Hệ Nội Công" value={activeFilters.element} options={uniqueValues.elements} onSelect={v => setActiveFilters(p => ({ ...p, element: v }))} />
-                  <DropdownFilter id="type" label="Loại Nội Công" value={activeFilters.type} options={uniqueValues.types} onSelect={v => setActiveFilters(p => ({ ...p, type: v }))} />
-                  <DropdownFilter id="stat" label="Chỉ Số" value={activeFilters.stat} options={uniqueValues.stats} onSelect={v => setActiveFilters(p => ({ ...p, stat: v }))} />
-                </>
-              ) : isTuyetKy ? (
+              {isTuyetKy ? (
                 <>
                   <DropdownFilter id="name" label="Tên Tuyệt Kỹ" value={activeFilters.name} options={uniqueValues.names} onSelect={v => setActiveFilters(p => ({ ...p, name: v }))} />
                   <DropdownFilter id="element" label="Môn Phái" value={activeFilters.element} options={uniqueValues.elements} onSelect={v => setActiveFilters(p => ({ ...p, element: v }))} />
@@ -441,7 +795,10 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
                 {hasFilters && (
                   <motion.button
                     initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }}
-                    onClick={() => setActiveFilters({ name: 'Tất Cả', element: 'Tất Cả', type: 'Tất Cả', stat: 'Tất Cả' })}
+                    onClick={() => {
+                      setActiveFilters({ name: 'Tất Cả', element: 'Tất Cả', type: 'Tất Cả', stat: 'Tất Cả' });
+                      setQuickKeyword(null);
+                    }}
                     className="flex items-center gap-1.5 text-sm font-semibold px-3 py-2.5 rounded-xl cursor-pointer transition-colors"
                     style={{ color: 'var(--text-3)' }}
                     onMouseEnter={e => { (e.currentTarget as HTMLElement).style.color = '#ef4444'; (e.currentTarget as HTMLElement).style.backgroundColor = 'rgba(239,68,68,0.06)'; }}
@@ -455,9 +812,149 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
           )}
         </div>
       </div>
+      )}
 
-      {/* Table */}
-      <div className="overflow-hidden border" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}>
+      {/* Table / Card Grid */}
+      {isNoiCongPage && viewMode === 'grid' ? (
+        filteredItems.length > 0 ? (
+          <motion.div
+            key="grid-view"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22 }}
+            className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"
+          >
+            {filteredItems.map(item => {
+              const rowKey = `${item.name}-${item.element ?? ''}`;
+              const el = elBadge(item.element);
+              const acc = elAccent(item.element);
+              const rr = rareBadge(item.itemType);
+              const isHovered = hoveredKey === rowKey;
+              const isCompared = compareItems.some(c => `${c.name}-${c.element ?? ''}` === rowKey);
+              const compareDisabled = !isCompared && compareItems.length >= 3;
+
+              return (
+                <motion.div
+                  key={rowKey}
+                  layout
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2 }}
+                  onMouseEnter={() => setHoveredKey(rowKey)}
+                  onMouseLeave={() => setHoveredKey(null)}
+                  onClick={() => setSelectedItem(item)}
+                  className="group relative rounded-2xl border p-4 flex flex-col gap-3 cursor-pointer transition-all duration-200"
+                  style={{
+                    backgroundColor: isHovered ? acc.hoverBg : 'var(--bg-card)',
+                    borderColor: isCompared ? '#dc2626' : isHovered ? acc.border : 'var(--border)',
+                    boxShadow: isCompared
+                      ? '0 8px 24px -10px rgba(220,38,38,0.35)'
+                      : isHovered
+                        ? `0 10px 24px -12px ${acc.glow}`
+                        : '0 1px 2px rgba(0,0,0,0.04)',
+                    transform: isHovered ? 'translateY(-2px)' : 'none',
+                  }}
+                >
+                  <div className="flex items-start gap-3.5">
+                    <div
+                      className="w-16 h-16 rounded-xl shrink-0 flex items-center justify-center overflow-hidden border transition-all duration-300"
+                      style={{
+                        borderColor: acc.border,
+                        backgroundColor: 'var(--bg-sunken)',
+                        boxShadow: isHovered ? `0 0 16px ${acc.glow}` : 'none',
+                        transform: isHovered ? 'scale(1.06)' : 'scale(1)',
+                      }}
+                    >
+                      {item.imageUrl ? (
+                        <img src={item.imageUrl} alt={item.name} className="w-full h-full object-contain" />
+                      ) : (
+                        <span className="text-2xl">{item.icon || '📜'}</span>
+                      )}
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3
+                            className="text-lg leading-tight truncate"
+                            style={{ color: 'var(--text-1)', fontFamily: 'var(--font-skill)', fontWeight: 100 }}
+                          >
+                            {item.name}
+                          </h3>
+                          {item.nameZh && (
+                            <p className="text-xs font-chinese truncate mt-0.5" style={{ color: 'var(--text-3)' }}>
+                              {item.nameZh}
+                            </p>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={e => {
+                            e.stopPropagation();
+                            toggleCompare(item);
+                          }}
+                          disabled={compareDisabled}
+                          title={compareDisabled ? 'Đã chọn tối đa 3 nội công' : isCompared ? 'Bỏ khỏi so sánh' : 'Thêm vào so sánh'}
+                          className="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold border cursor-pointer transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                          style={{
+                            backgroundColor: isCompared ? '#dc2626' : 'var(--bg-sunken)',
+                            borderColor: isCompared ? '#dc2626' : 'var(--border)',
+                            color: isCompared ? '#fff' : 'var(--text-2)',
+                          }}
+                        >
+                          {isCompared ? <Check size={12} /> : <GitCompareArrows size={12} />}
+                          {isCompared ? 'Đã chọn' : 'So sánh'}
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                        {el.rainbow ? (
+                          <span
+                            className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold text-white"
+                            style={{ background: 'linear-gradient(135deg, #7c3aed, #2563eb)' }}
+                          >
+                            {item.element}
+                          </span>
+                        ) : (
+                          <span
+                            className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold border"
+                            style={{ backgroundColor: el.bg, color: el.color, borderColor: acc.border }}
+                          >
+                            {item.element || '—'}
+                          </span>
+                        )}
+                        <span
+                          className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold"
+                          style={{ backgroundColor: rr.bg, color: rr.color }}
+                        >
+                          {item.itemType || '—'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="text-[13.5px] leading-relaxed font-medium flex-1" style={{ color: 'var(--text-1)' }}>
+                    {renderDetails(item, true)}
+                  </div>
+                </motion.div>
+              );
+            })}
+          </motion.div>
+        ) : (
+          <div
+            className="rounded-2xl border px-6 py-16 text-center"
+            style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+          >
+            <div className="flex flex-col items-center gap-2">
+              <span className="text-3xl opacity-20">🔍</span>
+              <p className="text-sm font-medium" style={{ color: 'var(--text-3)' }}>
+                {items.length === 0 ? 'Chưa có dữ liệu nội công' : 'Không tìm thấy kết quả phù hợp'}
+              </p>
+            </div>
+          </div>
+        )
+      ) : (
+      <div className="overflow-hidden rounded-2xl border shadow-sm" style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}>
         <div className="overflow-x-auto custom-scrollbar">
           <table className="border-collapse text-left" style={{ width: '100%', tableLayout: 'fixed' }}>
             <colgroup>
@@ -496,17 +993,35 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
             </thead>
             <tbody>
               {filteredItems.length > 0 ? filteredItems.map((item) => {
+                const rowKey = `${item.name}-${item.element ?? ''}`;
                 const el = elBadge(item.element);
+                const acc = elAccent(item.element);
                 const rr = rareBadge(item.itemType);
+                const isHovered = hoveredKey === rowKey;
+                const isCompared = compareItems.some(c => `${c.name}-${c.element ?? ''}` === rowKey);
+                const compareDisabled = !isCompared && compareItems.length >= 3;
                 return (
-                  <tr key={`${item.name}-${item.element ?? ''}`} style={{ borderBottom: `1px solid var(--border)` }}>
-                    <td className="text-center" style={{ borderRight: '1px solid var(--border)', overflow: 'hidden' }}>
+                  <tr
+                    key={rowKey}
+                    onMouseEnter={() => setHoveredKey(rowKey)}
+                    onMouseLeave={() => setHoveredKey(null)}
+                    style={{
+                      borderBottom: `1px solid var(--border)`,
+                      backgroundColor: isNoiCongPage && isHovered ? acc.hoverBg : 'transparent',
+                      boxShadow: isNoiCongPage && isHovered ? `inset 3px 0 0 ${acc.border}` : 'none',
+                      transition: 'background-color 0.2s ease, box-shadow 0.2s ease',
+                    }}
+                  >
+                    <td className="text-center py-2.5 px-2" style={{ borderRight: '1px solid var(--border)', overflow: 'hidden' }}>
                       <div
                         onClick={() => setSelectedItem(item)}
-                        className="w-24 h-24 mx-auto flex items-center justify-center cursor-pointer overflow-hidden"
-                        style={{ transition: 'transform 1s cubic-bezier(.25,.8,.25,1)' }}
-                        onMouseEnter={e => (e.currentTarget as HTMLElement).style.transform = 'scale(1.06)'}
-                        onMouseLeave={e => (e.currentTarget as HTMLElement).style.transform = 'scale(1)'}
+                        className="w-20 h-20 mx-auto flex items-center justify-center cursor-pointer overflow-hidden rounded-xl"
+                        style={{
+                          border: isNoiCongPage ? `1px solid ${acc.border}` : 'none',
+                          boxShadow: isNoiCongPage && isHovered ? `0 0 16px ${acc.glow}` : 'none',
+                          transform: isHovered ? 'scale(1.06)' : 'scale(1)',
+                          transition: 'transform 0.3s cubic-bezier(.25,.8,.25,1), box-shadow 0.25s ease',
+                        }}
                       >
                         {item.imageUrl ? <img src={item.imageUrl} alt={item.name} className="w-full h-full object-contain" /> : <span className="text-3xl">{item.icon || '📜'}</span>}
                       </div>
@@ -515,6 +1030,23 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
                       <div className="flex flex-col items-center gap-0.5">
                         <span className="text-[22px] tracking-tight" style={{ color: 'color-mix(in srgb, var(--text-1) 75%, var(--text-2))', fontFamily: 'var(--font-skill)', fontWeight: 100, fontStyle: 'normal' }}>{item.name}</span>
                         {item.nameZh && <span className="text-base font-chinese" style={{ color: 'color-mix(in srgb, var(--text-1) 75%, var(--text-2))' }}>{item.nameZh}</span>}
+                        {isNoiCongPage && (
+                          <button
+                            type="button"
+                            onClick={() => toggleCompare(item)}
+                            disabled={compareDisabled}
+                            title={compareDisabled ? 'Đã chọn tối đa 3 nội công' : isCompared ? 'Bỏ khỏi so sánh' : 'Thêm vào so sánh'}
+                            className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border cursor-pointer transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                            style={{
+                              backgroundColor: isCompared ? '#dc2626' : 'var(--bg-sunken)',
+                              borderColor: isCompared ? '#dc2626' : 'var(--border)',
+                              color: isCompared ? '#fff' : 'var(--text-2)',
+                            }}
+                          >
+                            {isCompared ? <Check size={11} /> : <GitCompareArrows size={11} />}
+                            {isCompared ? 'Đang chọn' : 'So sánh'}
+                          </button>
+                        )}
                       </div>
                     </td>
                     {isNoiCongPage ? (
@@ -617,12 +1149,12 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
                         </span>
                       </td>
                     )}
-                    <td className="px-6 py-4 font-medium leading-relaxed max-w-md" style={{ color: '#3b3b3b', fontSize: '14px' }}>{highlightText(item.details, item)}</td>
+                    <td className="px-6 py-4 font-medium leading-relaxed max-w-md" style={{ color: 'var(--text-1)', fontSize: '14px' }}>{renderDetails(item)}</td>
                   </tr>
                 );
               }) : (
                 <tr>
-                  <td colSpan={4} className="px-6 py-16 text-center">
+                  <td colSpan={isNoiCongPage || isTuyetKy ? 5 : 4} className="px-6 py-16 text-center">
                     <div className="flex flex-col items-center gap-2">
                       <span className="text-3xl opacity-20">🔍</span>
                       <p className="text-sm font-medium" style={{ color: 'var(--text-3)' }}>
@@ -636,6 +1168,7 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
           </table>
         </div>
       </div>
+      )}
 
       {/* Modal */}
       <AnimatePresence>
@@ -864,7 +1397,7 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
                   {activeModalTab === 'detail' ? (
                     <>
                       <ScrollableContent label="Mô tả chi tiết">
-                        <p className="font-medium leading-relaxed" style={{ color: '#3b3b3b', fontSize: '14px' }}>{highlightText(selectedItem.details, selectedItem)}</p>
+                        <div className="font-medium leading-relaxed" style={{ color: 'var(--text-1)', fontSize: '14px' }}>{renderDetails(selectedItem)}</div>
                       </ScrollableContent>
                     </>
                   ) : activeModalTab === 'stats' ? (
@@ -888,6 +1421,230 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
                   className="w-full py-3 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl transition-colors shadow-md shadow-red-600/20 text-sm cursor-pointer"
                   onClick={() => setSelectedItem(null)}
                 >Đóng lại</motion.button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Thanh so sánh nhanh nổi phía dưới (tối đa 3 nội công) */}
+      <AnimatePresence>
+        {isNoiCongPage && compareItems.length > 0 && !compareOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: 24, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 24, scale: 0.96 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[90] flex flex-wrap items-center justify-center gap-2.5 rounded-2xl border px-3.5 py-2.5 shadow-2xl max-w-[calc(100vw-32px)]"
+            style={{
+              backgroundColor: 'var(--bg-card)',
+              borderColor: 'var(--border-strong)',
+              backdropFilter: 'blur(12px)',
+            }}
+          >
+            <div className="flex items-center gap-1.5">
+              {compareItems.map(item => {
+                const key = `${item.name}-${item.element ?? ''}`;
+                const acc = elAccent(item.element);
+                return (
+                  <div key={key} className="relative group">
+                    <div
+                      className="w-10 h-10 rounded-xl overflow-hidden border flex items-center justify-center"
+                      style={{ borderColor: acc.border, backgroundColor: 'var(--bg-sunken)' }}
+                      title={item.name}
+                    >
+                      {item.imageUrl ? (
+                        <img src={item.imageUrl} alt={item.name} className="w-full h-full object-contain" />
+                      ) : (
+                        <span className="text-lg">{item.icon || '📜'}</span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => toggleCompare(item)}
+                      aria-label={`Bỏ ${item.name}`}
+                      className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-red-600 text-white flex items-center justify-center cursor-pointer shadow"
+                    >
+                      <X size={10} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <span className="text-xs font-bold whitespace-nowrap" style={{ color: 'var(--text-2)' }}>
+              Đang chọn <strong style={{ color: '#dc2626' }}>{compareItems.length}</strong>/3
+            </span>
+            <button
+              type="button"
+              onClick={() => setCompareOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white cursor-pointer transition-colors"
+              style={{ backgroundColor: '#dc2626' }}
+            >
+              <GitCompareArrows size={14} /> So sánh ngay
+            </button>
+            <button
+              type="button"
+              onClick={() => setCompareItems([])}
+              className="px-2.5 py-2 rounded-xl text-xs font-semibold cursor-pointer border transition-colors"
+              style={{ borderColor: 'var(--border)', color: 'var(--text-3)' }}
+            >
+              Xóa
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Modal so sánh nhanh */}
+      <AnimatePresence>
+        {isNoiCongPage && compareOpen && compareItems.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className="fixed inset-0 bg-black/45 backdrop-blur-sm z-[110] flex items-center justify-center p-4"
+            onClick={() => setCompareOpen(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.96, y: 12, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.96, y: 12, opacity: 0 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              className="rounded-2xl shadow-2xl max-w-6xl w-full max-h-[88vh] flex flex-col overflow-hidden border"
+              style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-3 px-6 py-4 border-b" style={{ borderColor: 'var(--border)' }}>
+                <div className="flex items-center gap-2.5">
+                  <GitCompareArrows size={18} style={{ color: '#dc2626' }} />
+                  <h3 className="text-base font-black" style={{ color: 'var(--text-1)' }}>
+                    So sánh nhanh nội công ({compareItems.length}/3)
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCompareOpen(false)}
+                  className="p-1.5 rounded-lg cursor-pointer transition-colors"
+                  style={{ color: '#dc2626' }}
+                  aria-label="Đóng so sánh"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="p-5 overflow-y-auto custom-scrollbar">
+                <div
+                  className={`grid grid-cols-1 gap-4 ${
+                    compareItems.length === 1
+                      ? 'max-w-lg mx-auto'
+                      : compareItems.length === 2
+                        ? 'md:grid-cols-2'
+                        : 'md:grid-cols-3'
+                  }`}
+                >
+                  {compareItems.map(item => {
+                    const key = `${item.name}-${item.element ?? ''}`;
+                    const el = elBadge(item.element);
+                    const acc = elAccent(item.element);
+                    const rr = rareBadge(item.itemType);
+                    return (
+                      <div
+                        key={key}
+                        className="rounded-2xl border p-4 flex flex-col gap-3"
+                        style={{
+                          backgroundColor: 'var(--bg-sunken)',
+                          borderColor: acc.border,
+                        }}
+                      >
+                        <div className="flex items-start gap-3">
+                          <div
+                            className="w-14 h-14 rounded-xl overflow-hidden border shrink-0 flex items-center justify-center"
+                            style={{ borderColor: acc.border, backgroundColor: 'var(--bg-card)' }}
+                          >
+                            {item.imageUrl ? (
+                              <img src={item.imageUrl} alt={item.name} className="w-full h-full object-contain" />
+                            ) : (
+                              <span className="text-2xl">{item.icon || '📜'}</span>
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <h4 className="text-lg leading-tight" style={{ color: 'var(--text-1)', fontFamily: 'var(--font-skill)', fontWeight: 100 }}>
+                              {item.name}
+                            </h4>
+                            {item.nameZh && (
+                              <p className="text-xs font-chinese" style={{ color: 'var(--text-3)' }}>
+                                {item.nameZh}
+                              </p>
+                            )}
+                            <div className="flex flex-wrap gap-1.5 mt-1.5">
+                              {el.rainbow ? (
+                                <span className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold text-white" style={{ background: 'linear-gradient(135deg,#7c3aed,#2563eb)' }}>
+                                  {item.element}
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold border" style={{ backgroundColor: el.bg, color: el.color, borderColor: acc.border }}>
+                                  {item.element || '—'}
+                                </span>
+                              )}
+                              <span className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-bold" style={{ backgroundColor: rr.bg, color: rr.color }}>
+                                {item.itemType || '—'}
+                              </span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => toggleCompare(item)}
+                            className="p-1 rounded-lg cursor-pointer"
+                            style={{ color: 'var(--text-3)' }}
+                            title="Bỏ khỏi so sánh"
+                          >
+                            <X size={14} />
+                          </button>
+                        </div>
+
+                        {item.stats && item.stats.length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {item.stats.map(st => (
+                              <span
+                                key={st}
+                                className="px-2 py-0.5 rounded-md text-[11px] font-semibold border"
+                                style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)', color: 'var(--text-2)' }}
+                              >
+                                {st}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        <div className="text-[13.5px] leading-relaxed font-medium" style={{ color: 'var(--text-1)' }}>
+                          {renderDetails(item, true)}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="px-6 py-4 border-t flex items-center justify-end gap-2.5" style={{ borderColor: 'var(--border)' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCompareItems([]);
+                    setCompareOpen(false);
+                  }}
+                  className="px-4 py-2 rounded-xl text-sm font-semibold border cursor-pointer"
+                  style={{ borderColor: 'var(--border)', color: 'var(--text-2)' }}
+                >
+                  Xóa danh sách
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCompareOpen(false)}
+                  className="px-5 py-2 rounded-xl text-sm font-bold text-white cursor-pointer"
+                  style={{ backgroundColor: '#dc2626' }}
+                >
+                  Đóng lại
+                </button>
               </div>
             </motion.div>
           </motion.div>
