@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ChevronDown, X } from 'lucide-react';
+import { ChevronDown, GitCompareArrows, LayoutGrid, List, Search, X } from 'lucide-react';
 import { GameItem } from '../types';
 
 const WEAPON_TABS = [
@@ -128,7 +128,7 @@ const vuKhiData: GameItem[] = [
     stats: ['Thừa Ảnh Cung'],
     tags: ['Thừa Ảnh Cung', 'Phó bản'],
     details: `Trong trận chiến với Boss, khi đỡ đòn thành công hoặc xử lý thành công cơ chế đặc biệt, sẽ tích lũy điểm Liên Kích. Khi điểm Liên Kích đạt tối đa, Boss sẽ rơi vào trạng thái suy yếu. Lúc này, có thể cùng đồng đội phát động Truy Kích Liên Kích, gây lượng lớn sát thương. Mỗi người chơi tham gia Truy Kích Liên Kích sẽ tăng {10%} tổng sát thương của đòn liên kích, tối đa {80%}.`,
-    detail: `• Sát thương cơ bản: Bằng {3,5%{ máu tối đa của Boss.
+    detail: `• Sát thương cơ bản: Bằng {3,5%} máu tối đa của Boss.
 • Sát thương cộng thêm: Bằng {30%} tổng sát thương mà Boss phải chịu trong trạng thái suy yếu.
 • Mức tăng tổng sát thương mỗi người tham gia: {10%}.
 • Số người tối đa được tính tăng sát thương: {8}.`,
@@ -396,6 +396,58 @@ export default function VuKhiThuaAnh() {
   const [activeWeapon, setActiveWeapon] = useState<WeaponKey>('cung');
   const [selectedItem, setSelectedItem] = useState<GameItem | null>(null);
   const [activeModalTab, setActiveModalTab] = useState<'detail' | 'stats' | 'upgrade'>('detail');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [viewMode, setViewMode] = useState<'table' | 'grid'>(() => {
+    try {
+      const saved = localStorage.getItem('nth_vukhi_view_mode');
+      return saved === 'grid' ? 'grid' : 'table';
+    } catch {
+      return 'table';
+    }
+  });
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
+  const [compareItems, setCompareItems] = useState<GameItem[]>([]);
+  const [compareOpen, setCompareOpen] = useState(false);
+
+  const getWeaponMeta = (item: GameItem) => {
+    const stat = item.stats?.[0] ?? '';
+    if (stat.includes('Song Đao')) return WEAPON_TABS[1];
+    if (stat.includes('Kiếm')) return WEAPON_TABS[2];
+    return WEAPON_TABS[0];
+  };
+
+  const toggleCompare = (item: GameItem) => {
+    setCompareItems(prev => {
+      const exists = prev.some(i => i.name === item.name);
+      if (exists) return prev.filter(i => i.name !== item.name);
+      if (prev.length >= 4) return prev;
+      return [...prev, item];
+    });
+  };
+
+  const CROSS_COMPARE_GROUPS: { label: string; match: (item: GameItem) => boolean }[] = [
+    { label: 'Đỡ Đòn', match: it => it.name.startsWith('Đỡ Đòn') },
+    { label: 'Né Hoàn Hảo', match: it => it.name.startsWith('Né Hoàn Hảo') },
+    { label: 'Truy Kích Thừa Ảnh', match: it => it.name.startsWith('Truy Kích Thừa Ảnh') },
+    { label: 'Cộng Hưởng', match: it => it.name.startsWith('Cộng Hưởng') },
+    { label: 'Truy Kích Liên Kích', match: it => it.name.startsWith('Truy Kích Liên Kích') },
+  ];
+
+  const openGroupCompare = (match: (item: GameItem) => boolean) => {
+    const matched = items.filter(match).slice(0, 4);
+    if (matched.length > 0) {
+      setCompareItems(matched);
+      setCompareOpen(true);
+    }
+  };
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('nth_vukhi_view_mode', viewMode);
+    } catch {
+      // ignore storage errors
+    }
+  }, [viewMode]);
 
   const weapon = WEAPON_TABS.find(w => w.key === activeWeapon)!;
 
@@ -406,13 +458,37 @@ export default function VuKhiThuaAnh() {
     'kiem':     'Thừa Ảnh Kiếm',
   };
 
-  const filteredItems = useMemo(() =>
+  const weaponItems = useMemo(() =>
     items.filter(item => item.stats?.includes(WEAPON_STAT_MAP[activeWeapon])),
     [items, activeWeapon]
   );
 
+  const filteredItems = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return weaponItems;
+    return weaponItems.filter(
+      item =>
+        item.name.toLowerCase().includes(q) ||
+        item.nameZh?.toLowerCase().includes(q) ||
+        item.details?.toLowerCase().includes(q) ||
+        item.detail?.toLowerCase().includes(q) ||
+        item.tags?.some(t => t.toLowerCase().includes(q))
+    );
+  }, [weaponItems, searchTerm]);
+
   useEffect(() => { setActiveModalTab('detail'); }, [selectedItem]);
-  useEffect(() => { setSelectedItem(null); }, [activeWeapon]);
+  useEffect(() => { setSelectedItem(null); setSearchTerm(''); }, [activeWeapon]);
+  useEffect(() => {
+    if (!selectedItem && !compareOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (compareOpen) setCompareOpen(false);
+        else setSelectedItem(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedItem, compareOpen]);
 
   const highlightText = (text: string) => {
     if (!text) return text;
@@ -448,94 +524,379 @@ export default function VuKhiThuaAnh() {
   }, [filteredItems]);
 
   return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="p-4 sm:p-6 w-full">
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }} className="p-4 sm:p-6 w-full">
 
-      {/* 3 tab vũ khí */}
-      <div className="flex gap-2 mb-6">
-        {WEAPON_TABS.map(w => (
-          <button
-            key={w.key}
-            onClick={() => setActiveWeapon(w.key)}
-            style={{
-              padding: '7px 20px',
-              fontSize: 13,
-              fontWeight: 700,
-              borderRadius: 6,
-              border: `1px solid ${activeWeapon === w.key ? w.colorBorder : 'var(--border)'}`,
-              background: activeWeapon === w.key ? w.colorLight : 'var(--bg-card)',
-              color: activeWeapon === w.key ? w.color : 'var(--text-2)',
-              cursor: 'pointer',
-              transition: 'all 160ms',
-              boxShadow: activeWeapon === w.key ? `0 0 10px ${w.colorBorder}` : 'none',
-            }}
-          >{w.label}</button>
-        ))}
+      {/* Thanh công cụ: 3 tab vũ khí + Tìm kiếm + Đếm kết quả + Bảng/Thẻ + So sánh chéo vũ khí */}
+      <div
+        className="mb-6 rounded-2xl border p-3.5 sm:p-4 shadow-sm space-y-3"
+        style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div
+            className="inline-flex flex-wrap items-center p-1 rounded-xl border"
+            style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)' }}
+            role="tablist"
+            aria-label="Loại vũ khí Thừa Ảnh"
+          >
+            {WEAPON_TABS.map(w => {
+              const isActive = activeWeapon === w.key;
+              const count = items.filter(it => it.stats?.includes(WEAPON_STAT_MAP[w.key])).length;
+              return (
+                <button
+                  key={w.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveWeapon(w.key)}
+                  className="relative inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors whitespace-nowrap"
+                  style={{ color: isActive ? w.color : 'var(--text-3)' }}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="wk-weapon-pill"
+                      transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                      className="absolute inset-0 rounded-lg shadow-sm"
+                      style={{ backgroundColor: w.colorLight, border: `1px solid ${w.colorBorder}` }}
+                    />
+                  )}
+                  <span className="relative z-10">{w.label}</span>
+                  <span
+                    className="relative z-10 text-[11px] font-bold px-1.5 py-0.5 rounded-md"
+                    style={{
+                      backgroundColor: isActive ? 'rgba(255,255,255,0.45)' : 'var(--bg-card)',
+                      color: isActive ? w.color : 'var(--text-3)',
+                    }}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 flex-1 sm:flex-initial justify-end">
+            <div className="relative flex-1 min-w-[180px] sm:w-[240px]">
+              <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--text-3)' }} />
+              <input
+                type="text"
+                placeholder="Tìm kiếm tên, hiệu ứng..."
+                value={searchTerm}
+                onChange={e => setSearchTerm(e.target.value)}
+                className="w-full pl-10 pr-9 py-2 rounded-xl text-sm outline-none border transition-all"
+                style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-1)' }}
+                onFocus={e => {
+                  e.currentTarget.style.borderColor = weapon.color;
+                  e.currentTarget.style.boxShadow = `0 0 0 3px ${weapon.colorLight}`;
+                }}
+                onBlur={e => {
+                  e.currentTarget.style.borderColor = 'var(--border)';
+                  e.currentTarget.style.boxShadow = 'none';
+                }}
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm('')}
+                  aria-label="Xóa từ khóa"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-md cursor-pointer"
+                  style={{ color: 'var(--text-3)' }}
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+
+            <span
+              className="text-xs font-semibold px-2.5 py-2 rounded-xl border whitespace-nowrap"
+              style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-2)', fontVariantNumeric: 'tabular-nums' }}
+            >
+              <strong style={{ color: 'var(--text-1)' }}>{filteredItems.length}</strong> / {weaponItems.length}
+            </span>
+
+            <div
+              className="inline-flex items-center p-1 rounded-xl border"
+              style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)' }}
+              role="group"
+              aria-label="Chế độ hiển thị"
+            >
+              {([
+                { id: 'table' as const, label: 'Bảng', Icon: List },
+                { id: 'grid' as const, label: 'Thẻ', Icon: LayoutGrid },
+              ]).map(({ id, label, Icon }) => {
+                const isActive = viewMode === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setViewMode(id)}
+                    className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors"
+                    style={{ color: isActive ? weapon.color : 'var(--text-3)' }}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="wk-view-pill"
+                        transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                        className="absolute inset-0 rounded-lg shadow-sm"
+                        style={{ backgroundColor: 'var(--bg-card)' }}
+                      />
+                    )}
+                    <Icon size={14} className="relative z-10" />
+                    <span className="relative z-10">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        <div className="h-px w-full" style={{ backgroundColor: 'var(--border)' }} />
+
+        {/* So sánh nhanh giữa 3 vũ khí */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 text-[10.5px] font-black uppercase tracking-wider mr-1" style={{ color: 'var(--text-3)' }}>
+              <GitCompareArrows size={12} style={{ color: '#dc2626' }} />
+              So sánh 3 vũ khí
+            </span>
+            {CROSS_COMPARE_GROUPS.map(g => (
+              <motion.button
+                key={g.label}
+                type="button"
+                whileTap={{ scale: 0.94 }}
+                onClick={() => openGroupCompare(g.match)}
+                className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-all border"
+                style={{
+                  backgroundColor: 'var(--bg-sunken)',
+                  borderColor: 'var(--border)',
+                  color: 'var(--text-2)',
+                }}
+                onMouseEnter={e => {
+                  e.currentTarget.style.borderColor = 'rgba(220,38,38,0.45)';
+                  e.currentTarget.style.color = '#dc2626';
+                  e.currentTarget.style.backgroundColor = 'rgba(220,38,38,0.08)';
+                }}
+                onMouseLeave={e => {
+                  e.currentTarget.style.borderColor = 'var(--border)';
+                  e.currentTarget.style.color = 'var(--text-2)';
+                  e.currentTarget.style.backgroundColor = 'var(--bg-sunken)';
+                }}
+              >
+                {g.label}
+              </motion.button>
+            ))}
+          </div>
+          <span className="text-[11.5px]" style={{ color: 'var(--text-3)' }}>
+            Hoặc giữ <kbd className="px-1.5 py-0.5 rounded border text-[10.5px] font-bold" style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-2)' }}>Ctrl</kbd> + click để tự chọn (có thể đổi tab vũ khí, tối đa 4).
+          </span>
+        </div>
       </div>
 
-      {/* Table */}
+      {/* Table / Card Grid */}
       <AnimatePresence mode="wait">
-        <motion.div
-          key={activeWeapon}
-          initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
-          transition={{ duration: 0.18 }}
-          className="overflow-hidden border"
-          style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
-        >
-          <div className="overflow-x-auto custom-scrollbar">
-            <table className="border-collapse text-left" style={{ width: '100%', tableLayout: 'fixed' }}>
-              <colgroup>
-                <col style={{ width: `${colWidths.img}px` }} />
-                <col style={{ width: `${colWidths.name}px` }} />
-                <col />
-              </colgroup>
-              <thead>
-                <tr style={{ backgroundColor: 'var(--bg-card)', borderBottom: '1px solid var(--border)' }}>
-                  {['Hình ảnh', 'Tên', 'Chi tiết'].map((h, idx, arr) => (
-                    <th key={h} className="px-4 py-3.5 text-sm font-black uppercase tracking-wider text-center whitespace-nowrap"
-                      style={{ color: 'var(--text-1)', borderRight: idx < arr.length - 1 ? '1px solid var(--border)' : 'none' }}>
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {filteredItems.length > 0 ? filteredItems.map(item => {
+        {viewMode === 'grid' ? (
+          <motion.div
+            key={`${activeWeapon}-grid`}
+            initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.18 }}
+          >
+            {filteredItems.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {filteredItems.map(item => {
+                  const isHovered = hoveredKey === item.name;
+                  const isCompared = compareItems.some(c => c.name === item.name);
                   return (
-                    <tr key={item.name} style={{ borderBottom: '1px solid var(--border)' }}>
-                      <td className="text-center" style={{ borderRight: '1px solid var(--border)', overflow: 'hidden' }}>
-                        <div onClick={() => setSelectedItem(item)}
-                          className="w-24 h-24 mx-auto flex items-center justify-center cursor-pointer overflow-hidden"
-                          style={{ transition: 'transform 1s cubic-bezier(.25,.8,.25,1)' }}
-                          onMouseEnter={e => (e.currentTarget as HTMLElement).style.transform = 'scale(1.06)'}
-                          onMouseLeave={e => (e.currentTarget as HTMLElement).style.transform = 'scale(1)'}>
-                          {item.imageUrl ? <img src={item.imageUrl} alt={item.name} className="w-full h-full object-contain" /> : <span className="text-3xl">📜</span>}
+                    <motion.div
+                      key={item.name}
+                      layout
+                      onMouseEnter={() => setHoveredKey(item.name)}
+                      onMouseLeave={() => setHoveredKey(null)}
+                      onClick={e => {
+                        if (e.ctrlKey || e.metaKey) {
+                          e.preventDefault();
+                          window.getSelection()?.removeAllRanges();
+                          toggleCompare(item);
+                          return;
+                        }
+                        setSelectedItem(item);
+                      }}
+                      title={isCompared ? 'Ctrl + Click để bỏ chọn so sánh' : 'Ctrl + Click để chọn so sánh'}
+                      className="rounded-2xl border p-4 flex flex-col gap-3 cursor-pointer transition-all duration-200 select-none"
+                      style={{
+                        backgroundColor: isCompared
+                          ? 'rgba(220,38,38,0.06)'
+                          : isHovered
+                            ? weapon.colorLight
+                            : 'var(--bg-card)',
+                        borderColor: isCompared ? '#dc2626' : isHovered ? weapon.colorBorder : 'var(--border)',
+                        boxShadow: isCompared
+                          ? '0 8px 24px -10px rgba(220,38,38,0.35)'
+                          : isHovered
+                            ? `0 10px 24px -12px ${weapon.colorBorder}`
+                            : '0 1px 2px rgba(0,0,0,0.04)',
+                        transform: isHovered ? 'translateY(-2px)' : 'none',
+                      }}
+                    >
+                      <div className="flex items-start gap-3.5">
+                        <div
+                          className="w-16 h-16 shrink-0 flex items-center justify-center overflow-hidden transition-transform duration-300"
+                          style={{ transform: isHovered ? 'scale(1.06)' : 'scale(1)' }}
+                        >
+                          {item.imageUrl ? (
+                            <img src={item.imageUrl} alt={item.name} className="w-full h-full object-contain" />
+                          ) : (
+                            <span className="text-2xl">📜</span>
+                          )}
                         </div>
-                      </td>
-                      <td className="px-5 py-4 text-center" style={{ borderRight: '1px solid var(--border)' }}>
-                        <div className="flex flex-col items-center gap-0.5">
-                          <span className="text-xl tracking-tight" style={{ color: 'var(--text-1)', fontFamily: 'var(--font-skill)', fontWeight: 100 }}>{item.name}</span>
-                          {item.nameZh && <span className="text-base font-chinese" style={{ color: 'var(--text-1)' }}>{item.nameZh}</span>}
+                        <div className="flex-1 min-w-0">
+                          <h3
+                            className="text-lg leading-tight"
+                            style={{ color: 'var(--text-1)', fontFamily: 'var(--font-skill)', fontWeight: 100 }}
+                          >
+                            {item.name}
+                          </h3>
+                          {item.nameZh && (
+                            <p className="text-xs font-chinese mt-0.5" style={{ color: 'var(--text-3)' }}>
+                              {item.nameZh}
+                            </p>
+                          )}
+                          {item.tags && item.tags.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 mt-2">
+                              {item.tags.filter(Boolean).map(tag => (
+                                <span
+                                  key={tag}
+                                  className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                                  style={{
+                                    background: 'linear-gradient(135deg, var(--bg-sunken), var(--bg-card))',
+                                    border: '1px solid var(--border-strong)',
+                                    color: 'var(--text-1)',
+                                  }}
+                                >
+                                  <span
+                                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                                    style={{ backgroundColor: weapon.color, boxShadow: `0 0 6px ${weapon.color}` }}
+                                  />
+                                  {tag}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </div>
-                      </td>
-                      <td className="px-6 py-4 font-medium leading-relaxed max-w-md" style={{ color: 'var(--text-2)', fontSize: '14px' }}>
+                      </div>
+                      <div className="text-[13.5px] leading-relaxed font-medium" style={{ color: 'var(--text-1)' }}>
                         {highlightText(item.details)}
+                      </div>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div
+                className="rounded-2xl border px-6 py-16 text-center"
+                style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+              >
+                <p className="text-sm font-medium" style={{ color: 'var(--text-3)' }}>
+                  Không tìm thấy kỹ năng phù hợp
+                </p>
+              </div>
+            )}
+          </motion.div>
+        ) : (
+          <motion.div
+            key={`${activeWeapon}-table`}
+            initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.18 }}
+            className="overflow-hidden rounded-2xl border shadow-sm"
+            style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+          >
+            <div className="overflow-x-auto custom-scrollbar">
+              <table className="border-collapse text-left" style={{ width: '100%', tableLayout: 'fixed' }}>
+                <colgroup>
+                  <col style={{ width: `${colWidths.img}px` }} />
+                  <col style={{ width: `${colWidths.name}px` }} />
+                  <col />
+                </colgroup>
+                <thead>
+                  <tr style={{ backgroundColor: 'var(--bg-card)', borderBottom: '1px solid var(--border)' }}>
+                    {['Hình ảnh', 'Tên', 'Chi tiết'].map((h, idx, arr) => (
+                      <th key={h} className="px-4 py-3.5 text-sm font-black uppercase tracking-wider text-center whitespace-nowrap"
+                        style={{ color: 'var(--text-1)', borderRight: idx < arr.length - 1 ? '1px solid var(--border)' : 'none' }}>
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredItems.length > 0 ? filteredItems.map(item => {
+                    const isHovered = hoveredKey === item.name;
+                    const isCompared = compareItems.some(c => c.name === item.name);
+                    return (
+                      <tr
+                        key={item.name}
+                        onMouseEnter={() => setHoveredKey(item.name)}
+                        onMouseLeave={() => setHoveredKey(null)}
+                        onClick={e => {
+                          if (e.ctrlKey || e.metaKey) {
+                            e.preventDefault();
+                            window.getSelection()?.removeAllRanges();
+                            toggleCompare(item);
+                            return;
+                          }
+                          setSelectedItem(item);
+                        }}
+                        title={isCompared ? 'Ctrl + Click để bỏ chọn so sánh' : 'Ctrl + Click để chọn so sánh'}
+                        style={{
+                          borderBottom: '1px solid var(--border)',
+                          backgroundColor: isCompared
+                            ? 'rgba(220,38,38,0.08)'
+                            : isHovered
+                              ? weapon.colorLight
+                              : 'transparent',
+                          boxShadow: isCompared
+                            ? 'inset 4px 0 0 #dc2626'
+                            : isHovered
+                              ? `inset 3px 0 0 ${weapon.color}`
+                              : 'none',
+                          cursor: 'pointer',
+                          transition: 'background-color 0.2s ease, box-shadow 0.2s ease',
+                        }}
+                      >
+                        <td className="text-center py-2.5 px-2" style={{ borderRight: '1px solid var(--border)', overflow: 'hidden' }}>
+                          <div
+                            className="w-20 h-20 mx-auto flex items-center justify-center overflow-hidden"
+                            style={{
+                              transform: isHovered ? 'scale(1.06)' : 'scale(1)',
+                              transition: 'transform 0.3s cubic-bezier(.25,.8,.25,1)',
+                            }}
+                          >
+                            {item.imageUrl ? <img src={item.imageUrl} alt={item.name} className="w-full h-full object-contain" /> : <span className="text-3xl">📜</span>}
+                          </div>
+                        </td>
+                        <td className="px-5 py-4 text-center" style={{ borderRight: '1px solid var(--border)' }}>
+                          <div className="flex flex-col items-center gap-0.5">
+                            <span className="text-xl tracking-tight" style={{ color: 'var(--text-1)', fontFamily: 'var(--font-skill)', fontWeight: 100 }}>{item.name}</span>
+                            {item.nameZh && <span className="text-base font-chinese" style={{ color: 'var(--text-2)' }}>{item.nameZh}</span>}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 font-medium leading-relaxed max-w-md" style={{ color: 'var(--text-1)', fontSize: '14px' }}>
+                          {highlightText(item.details)}
+                        </td>
+                      </tr>
+                    );
+                  }) : (
+                    <tr>
+                      <td colSpan={3} className="px-6 py-16 text-center">
+                        <div className="flex flex-col items-center gap-2">
+                          <span className="text-3xl opacity-20">🔍</span>
+                          <p className="text-sm font-medium" style={{ color: 'var(--text-3)' }}>Không tìm thấy kỹ năng phù hợp</p>
+                        </div>
                       </td>
                     </tr>
-                  );
-                }) : (
-                  <tr>
-                    <td colSpan={4} className="px-6 py-16 text-center">
-                      <div className="flex flex-col items-center gap-2">
-                        <span className="text-3xl opacity-20">�</span>
-                        <p className="text-sm font-medium" style={{ color: 'var(--text-3)' }}>Chưa có dữ liệu cho vũ khí này</p>
-                      </div>
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </motion.div>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </motion.div>
+        )}
       </AnimatePresence>
 
       {/* Modal */}
@@ -553,10 +914,10 @@ export default function VuKhiThuaAnh() {
               style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
               onClick={e => e.stopPropagation()}
             >
-              {/* Modal header */}
+              {/* Modal header (đồng bộ DataGrid) */}
               <div className="flex items-start gap-5 p-6 border-b" style={{ borderColor: 'var(--border)' }}>
                 <div className="w-20 h-20 flex items-center justify-center overflow-hidden shrink-0"
-                  style={{ transition: 'transform 1s cubic-bezier(.25,.8,.25,1)' }}
+                  style={{ transition: 'transform 0.3s cubic-bezier(.25,.8,.25,1)' }}
                   onMouseEnter={e => (e.currentTarget as HTMLElement).style.transform = 'scale(1.06)'}
                   onMouseLeave={e => (e.currentTarget as HTMLElement).style.transform = 'scale(1)'}>
                   {selectedItem.imageUrl ? <img src={selectedItem.imageUrl} alt={selectedItem.name} className="w-full h-full object-contain" /> : <span className="text-4xl">📜</span>}
@@ -564,25 +925,47 @@ export default function VuKhiThuaAnh() {
                 <div className="flex-1 min-w-0">
                   <h3 className="text-xl leading-tight" style={{ color: 'var(--text-1)', fontFamily: 'var(--font-skill)', fontWeight: 'normal' }}>{selectedItem.name}</h3>
                   {selectedItem.nameZh && <span className="text-base font-chinese" style={{ color: 'var(--text-3)' }}>{selectedItem.nameZh}</span>}
-                  <div className="mt-2.5 flex gap-1.5 flex-wrap">
-                    {(selectedItem.monPhai || selectedItem.category) && (
-                      <span className="inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-bold whitespace-nowrap"
-                        style={{ backgroundColor: 'rgba(239,68,68,0.1)', color: '#dc2626' }}>
-                        {selectedItem.monPhai || selectedItem.category}
-                      </span>
-                    )}
+                  <div className="mt-2.5 flex gap-1.5 flex-wrap items-center">
+                    <span
+                      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold whitespace-nowrap"
+                      style={{
+                        backgroundColor: weapon.colorLight,
+                        color: weapon.color,
+                        border: `1px solid ${weapon.colorBorder}`,
+                      }}
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: weapon.color }} />
+                      {weapon.label}
+                    </span>
                     {selectedItem.itemType && (
-                      <span className="inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-bold whitespace-nowrap"
+                      <span className="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap"
                         style={{ backgroundColor: rareBadge(selectedItem.itemType).bg, color: rareBadge(selectedItem.itemType).color }}>
                         {selectedItem.itemType}
                       </span>
                     )}
-                    {selectedItem.tags?.filter(t => t).map((tag, idx) => (
-                      <span key={idx} className="inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-bold whitespace-nowrap"
-                        style={{ backgroundColor: 'rgba(239,68,68,0.1)', color: '#dc2626' }}>
-                        {tag}
-                      </span>
-                    ))}
+                    {selectedItem.tags?.filter(t => t && t.trim().toLowerCase() !== weapon.label.toLowerCase()).length > 0 && (
+                      <span className="w-px h-4 mx-1 shrink-0" style={{ backgroundColor: 'var(--border-strong)' }} aria-hidden="true" />
+                    )}
+                    {selectedItem.tags
+                      ?.filter(t => t && t.trim().toLowerCase() !== weapon.label.toLowerCase())
+                      .map((tag, idx) => (
+                        <span
+                          key={idx}
+                          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap"
+                          style={{
+                            background: 'linear-gradient(135deg, var(--bg-sunken), var(--bg-card))',
+                            border: '1px solid var(--border-strong)',
+                            color: 'var(--text-1)',
+                            boxShadow: '0 2px 6px -3px rgba(0,0,0,0.14)',
+                          }}
+                        >
+                          <span
+                            className="w-1.5 h-1.5 rounded-full shrink-0"
+                            style={{ backgroundColor: weapon.color, boxShadow: `0 0 6px ${weapon.color}` }}
+                          />
+                          {tag}
+                        </span>
+                      ))}
                   </div>
                 </div>
                 <button onClick={() => setSelectedItem(null)} className="p-1.5 rounded-lg cursor-pointer transition-colors shrink-0" style={{ color: '#dc2626' }}
@@ -600,18 +983,34 @@ export default function VuKhiThuaAnh() {
                       const labels = { detail: 'Mô tả', stats: 'Chi tiết', upgrade: 'Nâng cấp' };
                       const hidden = (tab === 'stats' && !selectedItem.detail) || (tab === 'upgrade' && !selectedItem.upgrade);
                       if (hidden) return null;
+                      const isActive = activeModalTab === tab;
                       return (
-                        <button key={tab} onClick={() => setActiveModalTab(tab)}
+                        <button
+                          key={tab}
+                          type="button"
+                          onClick={() => setActiveModalTab(tab)}
                           className="px-4 py-2 rounded-lg text-sm font-medium cursor-pointer"
                           style={{
-                            backgroundColor: activeModalTab === tab ? 'var(--bg-sunken)' : 'transparent',
-                            color: activeModalTab === tab ? 'var(--text-1)' : 'var(--text-3)',
-                            border: activeModalTab === tab ? '1px solid var(--border)' : '1px solid transparent',
+                            backgroundColor: isActive ? 'var(--bg-sunken)' : 'transparent',
+                            color: isActive ? 'var(--text-1)' : 'var(--text-3)',
+                            border: isActive ? '1px solid var(--border)' : '1px solid transparent',
                             transition: 'background-color 0.2s, color 0.2s, border-color 0.2s',
                           }}
-                          onMouseEnter={e => { if (activeModalTab !== tab) { (e.currentTarget as HTMLElement).style.backgroundColor = 'var(--bg-hover)'; (e.currentTarget as HTMLElement).style.color = 'var(--text-1)'; } }}
-                          onMouseLeave={e => { if (activeModalTab !== tab) { (e.currentTarget as HTMLElement).style.backgroundColor = 'transparent'; (e.currentTarget as HTMLElement).style.color = 'var(--text-3)'; } }}
-                        >{labels[tab]}</button>
+                          onMouseEnter={e => {
+                            if (!isActive) {
+                              e.currentTarget.style.backgroundColor = 'var(--bg-hover)';
+                              e.currentTarget.style.color = 'var(--text-1)';
+                            }
+                          }}
+                          onMouseLeave={e => {
+                            if (!isActive) {
+                              e.currentTarget.style.backgroundColor = 'transparent';
+                              e.currentTarget.style.color = 'var(--text-3)';
+                            }
+                          }}
+                        >
+                          {labels[tab]}
+                        </button>
                       );
                     })}
                   </div>
@@ -646,6 +1045,231 @@ export default function VuKhiThuaAnh() {
                     )}
                   </motion.div>
                 </AnimatePresence>
+              </div>
+              <div className="px-6 pb-6">
+                <motion.button
+                  whileHover={{ scale: 1.01 }}
+                  whileTap={{ scale: 0.98 }}
+                  className="w-full py-3 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl transition-colors shadow-md shadow-red-600/20 text-sm cursor-pointer"
+                  onClick={() => setSelectedItem(null)}
+                >
+                  Đóng lại
+                </motion.button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Thanh so sánh nhanh nổi phía dưới (chéo 3 vũ khí, tối đa 4) */}
+      <AnimatePresence>
+        {compareItems.length > 0 && !compareOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: 24, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 24, scale: 0.96 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[90] flex flex-wrap items-center justify-center gap-2.5 rounded-2xl border px-3.5 py-2.5 shadow-2xl max-w-[calc(100vw-32px)]"
+            style={{
+              backgroundColor: 'var(--bg-card)',
+              borderColor: 'var(--border-strong)',
+              backdropFilter: 'blur(12px)',
+            }}
+          >
+            <div className="flex items-center gap-1.5">
+              {compareItems.map(item => (
+                <div key={item.name} className="relative group">
+                  <div className="w-10 h-10 overflow-hidden flex items-center justify-center" title={item.name}>
+                    {item.imageUrl ? (
+                      <img src={item.imageUrl} alt={item.name} className="w-full h-full object-contain" />
+                    ) : (
+                      <span className="text-lg">📜</span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => toggleCompare(item)}
+                    aria-label={`Bỏ ${item.name}`}
+                    className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-red-600 text-white flex items-center justify-center cursor-pointer shadow"
+                  >
+                    <X size={10} />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <span className="text-xs font-bold whitespace-nowrap" style={{ color: 'var(--text-2)' }}>
+              Đang chọn <strong style={{ color: '#dc2626' }}>{compareItems.length}</strong>/4
+            </span>
+            <button
+              type="button"
+              onClick={() => setCompareOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white cursor-pointer transition-colors"
+              style={{ backgroundColor: '#dc2626' }}
+            >
+              <GitCompareArrows size={14} /> So sánh ngay
+            </button>
+            <button
+              type="button"
+              onClick={() => setCompareItems([])}
+              className="px-2.5 py-2 rounded-xl text-xs font-semibold cursor-pointer border transition-colors"
+              style={{ borderColor: 'var(--border)', color: 'var(--text-3)' }}
+            >
+              Xóa
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Modal so sánh chéo 3 vũ khí */}
+      <AnimatePresence>
+        {compareOpen && compareItems.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className="fixed inset-0 bg-black/45 backdrop-blur-sm z-[110] flex items-center justify-center p-4"
+            onClick={() => setCompareOpen(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.96, y: 12, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.96, y: 12, opacity: 0 }}
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              className="rounded-2xl shadow-2xl max-w-[1400px] w-full max-h-[88vh] flex flex-col overflow-hidden border"
+              style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-3 px-6 py-4 border-b" style={{ borderColor: 'var(--border)' }}>
+                <div className="flex items-center gap-2.5">
+                  <GitCompareArrows size={18} style={{ color: '#dc2626' }} />
+                  <h3 className="text-base font-black" style={{ color: 'var(--text-1)' }}>
+                    So sánh kỹ năng vũ khí Thừa Ảnh ({compareItems.length})
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCompareOpen(false)}
+                  className="p-1.5 rounded-lg cursor-pointer transition-colors"
+                  style={{ color: '#dc2626' }}
+                  aria-label="Đóng so sánh"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="px-5 pb-5 pt-0 overflow-y-auto custom-scrollbar flex-1 min-h-0">
+                <div
+                  className={`grid grid-cols-1 gap-4 pt-4 ${
+                    compareItems.length === 1
+                      ? 'max-w-lg mx-auto'
+                      : compareItems.length === 2
+                        ? 'md:grid-cols-2'
+                        : compareItems.length === 3
+                          ? 'md:grid-cols-3'
+                          : 'md:grid-cols-2 xl:grid-cols-4'
+                  }`}
+                >
+                  {compareItems.map(item => {
+                    const meta = getWeaponMeta(item);
+                    return (
+                      <div
+                        key={item.name}
+                        className="rounded-2xl border flex flex-col"
+                        style={{
+                          backgroundColor: 'var(--bg-sunken)',
+                          borderColor: meta.colorBorder,
+                        }}
+                      >
+                        <div
+                          className="sticky top-0 z-10 flex items-start gap-3 p-3.5 rounded-t-2xl border-b"
+                          style={{
+                            backgroundColor: 'var(--bg-card)',
+                            borderColor: meta.colorBorder,
+                            boxShadow: '0 4px 10px -8px rgba(0,0,0,0.22)',
+                          }}
+                        >
+                          <div className="w-12 h-12 overflow-hidden shrink-0 flex items-center justify-center">
+                            {item.imageUrl ? (
+                              <img src={item.imageUrl} alt={item.name} className="w-full h-full object-contain" />
+                            ) : (
+                              <span className="text-2xl">📜</span>
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <h4 className="text-base leading-tight" style={{ color: 'var(--text-1)', fontFamily: 'var(--font-skill)', fontWeight: 100 }}>
+                              {item.name}
+                            </h4>
+                            {item.nameZh && (
+                              <p className="text-[11.5px] font-chinese" style={{ color: 'var(--text-3)' }}>
+                                {item.nameZh}
+                              </p>
+                            )}
+                            <div className="flex flex-wrap gap-1.5 mt-1">
+                              <span
+                                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold"
+                                style={{
+                                  backgroundColor: meta.colorLight,
+                                  color: meta.color,
+                                  border: `1px solid ${meta.colorBorder}`,
+                                }}
+                              >
+                                <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: meta.color }} />
+                                {meta.label}
+                              </span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => toggleCompare(item)}
+                            className="p-1 rounded-lg cursor-pointer"
+                            style={{ color: 'var(--text-3)' }}
+                            title="Bỏ khỏi so sánh"
+                          >
+                            <X size={14} />
+                          </button>
+                        </div>
+
+                        <div className="p-4 flex flex-col gap-3 flex-1">
+                          <div className="text-[13px] leading-relaxed font-medium" style={{ color: 'var(--text-1)' }}>
+                            {highlightText(item.details)}
+                          </div>
+
+                          {item.detail && (
+                            <div className="pt-2.5 mt-auto border-t text-[12.5px] leading-relaxed" style={{ borderColor: 'var(--border)', color: 'var(--text-2)' }}>
+                              <div className="text-[10.5px] font-black uppercase tracking-wider mb-1" style={{ color: 'var(--text-3)' }}>
+                                Chỉ số chi tiết
+                              </div>
+                              {highlightText(item.detail)}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="px-6 py-4 border-t flex items-center justify-end gap-2.5" style={{ borderColor: 'var(--border)' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCompareItems([]);
+                    setCompareOpen(false);
+                  }}
+                  className="px-4 py-2 rounded-xl text-sm font-semibold border cursor-pointer"
+                  style={{ borderColor: 'var(--border)', color: 'var(--text-2)' }}
+                >
+                  Xóa danh sách
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCompareOpen(false)}
+                  className="px-5 py-2 rounded-xl text-sm font-bold text-white cursor-pointer"
+                  style={{ backgroundColor: '#dc2626' }}
+                >
+                  Đóng lại
+                </button>
               </div>
             </motion.div>
           </motion.div>
