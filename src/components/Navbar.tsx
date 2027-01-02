@@ -172,10 +172,10 @@ function GeneralDropdown({ openDropdown, leftItems, monPhaiItems, isActive, hand
 
       <AnimatePresence>
         {openDropdown === 'general' && (
-          /* Wrapper flex: hai panel nằm cạnh nhau, cùng top, cùng bottom */
+          /* Wrapper flex: hai panel nằm cạnh nhau, giữ nguyên chiều cao từng panel */
           <motion.div
             variants={dropdownVariants} initial="hidden" animate="visible" exit="exit"
-            className="absolute left-0 z-[400] flex items-stretch"
+            className="absolute left-0 z-[400] flex items-start"
             style={{ top: 'calc(100% + 6px)', gap: '6px' }}
           >
             {/* Panel trái */}
@@ -186,7 +186,7 @@ function GeneralDropdown({ openDropdown, leftItems, monPhaiItems, isActive, hand
                 boxShadow: '0 16px 48px rgba(0,0,0,0.6)', padding: '8px', minWidth: '210px' }}
               onMouseEnter={cancelCloseDropdown} onMouseLeave={closeDropdownDelayed}
             >
-              <motion.div initial="hidden" animate="visible" className="flex flex-col gap-0.5 flex-1">
+              <motion.div initial="hidden" animate="visible" className="flex flex-col gap-0.5">
                 {leftItems.map((item, i) => {
                   if (item.isLabel) return (
                     <div key={item.id}>
@@ -215,7 +215,7 @@ function GeneralDropdown({ openDropdown, leftItems, monPhaiItems, isActive, hand
               </motion.div>
             </div>
 
-            {/* Panel phải — môn phái, cùng chiều cao panel trái nhờ items-stretch */}
+            {/* Panel phải — môn phái */}
             <AnimatePresence>
               {monPhaiOpen && (
                 <motion.div

@@ -7,6 +7,7 @@ const WEAPON_TABS = [
   { key: 'cung',     label: 'Thừa Ảnh Cung',     color: '#b45309', colorLight: 'rgba(180,83,9,0.10)',  colorBorder: 'rgba(180,83,9,0.40)'  },
   { key: 'song-dao', label: 'Thừa Ảnh Song Đao',  color: '#dc2626', colorLight: 'rgba(220,38,38,0.10)', colorBorder: 'rgba(220,38,38,0.40)' },
   { key: 'kiem',     label: 'Thừa Ảnh Kiếm',      color: '#1d4ed8', colorLight: 'rgba(29,78,216,0.10)', colorBorder: 'rgba(29,78,216,0.40)' },
+  { key: 'o',        label: 'Thừa Ảnh Ô',          color: '#7c3aed', colorLight: 'rgba(124,58,237,0.10)', colorBorder: 'rgba(124,58,237,0.40)' },
 ] as const;
 type WeaponKey = typeof WEAPON_TABS[number]['key'];
 
@@ -337,6 +338,107 @@ Mỗi người chơi tham gia Truy Kích Liên Kích sẽ tăng {10%} tổng sá
 • Số người tối đa nhận tăng sát thương: {8}`,
   imageUrl: '/images/vu-khi-thua-anh/truy-kich-lien-kich-kiem.png',
 },
+  // ── Thừa Ảnh Ô ──
+  {
+    name: 'Thừa Ảnh Ô',
+    nameZh: '承影伞',
+    category: '',
+    monPhai: '',
+    itemType: '',
+    stats: ['Thừa Ảnh Ô'],
+    tags: ['Thừa Ảnh Ô'],
+    details: `Sau khi trang bị, kích hoạt kỹ năng độc quyền: {Thừa Ảnh Truy Kích}.
+• Đặc tính kỹ năng ô: {Cường hóa sát thương}, {Khiên}.
+• Kích hoạt 3 năng lực phó bản của dạng ô.
+• Đặc tính: Có thể sử dụng khi thi triển các kỹ năng khác, tự động đỡ đòn trong thời gian ô xoay quanh.
+• Kích hoạt {Cộng Minh · Ô}: Triệu hồi Thừa Ảnh Ô hỗ trợ tấn công.`,
+    detail: `Sau khi trang bị Thừa Ảnh Ô, kích hoạt năng lực độc quyền.`,
+    imageUrl: '/images/vu-khi-thua-anh/thừa ảnh ô.png',
+  },
+  {
+    name: 'Thừa Ảnh Truy Kích · Ô',
+    nameZh: '承影追击·伞',
+    category: '',
+    monPhai: '',
+    itemType: '',
+    stats: ['Thừa Ảnh Ô'],
+    tags: ['Thông dụng', 'Thừa Ảnh Ô'],
+    details: `Ném Thừa Ảnh Ô về phía trước rồi thu hồi, trong thời gian này nhận hiệu quả {Bá Thể} giảm sát thương trong thời gian ngắn. Khi thu hồi nhận {Khiên}, gây sát thương lên kẻ địch trên đường bay.
+• Sau khi thi triển bất kỳ võ học Thừa Ảnh nào và tiến vào thời gian hồi chiêu, hoặc sau khi né tránh chuẩn xác trong chế độ phó bản, sẽ kích hoạt Thừa Ảnh Truy Kích · Ô tại vị trí kỹ năng Giang Hồ.
+• Trong chế độ phó bản, tăng sát thương gây ra cho {Thủ Lĩnh}.`,
+    detail: `• Sát thương đòn 1: {21084} sát thương Ngoại Công.
+• Sát thương đòn 2: {21084} sát thương Ngoại Công.
+• Tăng sát thương gây ra cho quái: {200%}.
+• Lượng Khiên nhận được: {8%} Khí Huyết tối đa.
+• Bá Thể giảm sát thương: {60%} / {0,8 giây}.`,
+    imageUrl: '/images/vu-khi-thua-anh/Thừa Ảnh Truy Kích Ô.png',
+  },
+  {
+    name: 'Cộng Minh · Ô',
+    nameZh: '共鸣·伞',
+    category: '',
+    monPhai: '',
+    itemType: '',
+    stats: ['Thừa Ảnh Ô'],
+    tags: ['15 giây', 'Thông dụng', 'Thừa Ảnh Ô'],
+    details: `Khi thi triển kỹ năng, Thừa Ảnh Ô sẽ phối hợp tấn công, gây sát thương. Tối đa kích hoạt {1 lần} trong mỗi {15 giây}.
+• Trong phó bản, khi đỡ đòn thành công chiêu thức thông thường hoặc kích hoạt {Né Tránh Chuẩn Xác}, sẽ thực hiện thêm 1 lần phối hợp tấn công. Hiệu quả này tối đa kích hoạt {1 lần mỗi giây}.`,
+    detail: `• Sát thương Thừa Ảnh Ô: {16472} sát thương Ngoại Công.
+• Tăng {185%} sát thương gây ra cho quái.
+• Sát thương Cộng Minh bổ sung: {5217} sát thương Ngoại Công.`,
+    imageUrl: '/images/vu-khi-thua-anh/cộng minh ô.png',
+  },
+  {
+    name: 'Đỡ Đòn · Ô',
+    nameZh: '格挡·伞',
+    category: '',
+    monPhai: '',
+    itemType: '',
+    stats: ['Thừa Ảnh Ô'],
+    tags: ['4 giây', 'Phó bản', 'Thừa Ảnh Ô'],
+    details: `Sau khi trang bị Thừa Ảnh Ô, khi chiến đấu với mục tiêu {Thủ Lĩnh}, có thể triệu hồi ô xoay quanh nhân vật. Trong thời gian ô xoay quanh, tự động đỡ đòn tấn công của kẻ địch.
+• Khi đỡ đòn chiêu thức thành công, nhận trạng thái {Tàng Phong}, tăng lực tấn công và nhận điểm Khinh Công. Khi đỡ đòn chiêu thức cường lực thành công, kích hoạt {Phản Kích Đỡ Đòn}, ném ô về phía trước, gây sát thương lên mục tiêu.
+• {Thích}: Có thể sử dụng khi thi triển các kỹ năng khác.
+• {Trấn Ảnh}: Trong quá trình phản kích, nhận hiệu quả giảm sát thương và {Bá Thể}.`,
+    detail: `• Sát thương phản kích: {343564} sát thương Ngoại Công.
+• Giảm sát thương: {40%}.
+• Tăng lực tấn công từ Tàng Phong: {1,5%}.
+• Thời gian duy trì Tàng Phong: {30 giây}.
+• Số tầng Tàng Phong tối đa: {2}.
+• Khi đỡ đòn thành công, nhận {25} điểm Khinh Công.
+• Khi sử dụng combo tự động, hiệu quả Tàng Phong chỉ có thể cộng dồn tối đa {1 tầng}.`,
+    imageUrl: '/images/vu-khi-thua-anh/đỡ đòn ô.png',
+  },
+  {
+    name: 'Né Hoàn Hảo · Ô',
+    nameZh: '精准闪避·伞',
+    category: '',
+    monPhai: '',
+    itemType: '',
+    stats: ['Thừa Ảnh Ô'],
+    tags: ['Phó bản', 'Thừa Ảnh Ô'],
+    details: `Sau khi trang bị Thừa Ảnh Ô, trong phó bản, khi thi triển {Yến Hồi Phong} ngay trước thời điểm sắp bị tấn công, có thể kích hoạt {Né Tránh Chuẩn Xác}, đồng thời nhận hiệu quả {Vô Địch} trong thời gian ngắn và tăng lực tấn công.`,
+    detail: `• Số tầng tăng lực tấn công tối đa: {1}.
+• Tăng lực tấn công: {3%}.
+• Thời gian Vô Địch: {0,8 giây}.`,
+    imageUrl: '/images/vu-khi-thua-anh/né hoàn hảo ô.png',
+  },
+  {
+    name: 'Liên Hiệp Truy Kích · Ô',
+    nameZh: '连携追击·伞',
+    category: '',
+    monPhai: '',
+    itemType: '',
+    stats: ['Thừa Ảnh Ô'],
+    tags: ['Phó bản', 'Thừa Ảnh Ô'],
+    details: `Trong trận chiến với {Thủ Lĩnh}, khi đỡ đòn thành công hoặc xử lý cơ chế đặc biệt, có thể tích lũy {điểm Liên Hiệp}. Khi điểm Liên Hiệp tích đầy, Thủ Lĩnh sẽ bước vào trạng thái {Suy Yếu}. Lúc này, có thể cùng đồng đội thực hiện {Liên Hiệp Truy Kích}, gây lượng lớn sát thương.
+• Mỗi người chơi tham gia Liên Hiệp Truy Kích sẽ tăng tổng sát thương của đòn liên hiệp thêm {10%}, tối đa tăng {80%}.`,
+    detail: `• Sát thương cơ bản: {3,5%} Khí Huyết tối đa của Thủ Lĩnh.
+• Sát thương bổ sung: {30%} tổng sát thương Thủ Lĩnh phải chịu trong trạng thái Suy Yếu.
+• Mỗi người chơi tham gia tăng tổng sát thương: {10%}.
+• Số người chơi tối đa được tính tăng sát thương: {8 người}.`,
+    imageUrl: '/images/vu-khi-thua-anh/liên hiệp truy kích ô.png',
+  },
 ];
 
 const rareBadge = (type?: string): { bg: string; color: string } => {
@@ -391,6 +493,35 @@ function ScrollableContent({ children, label }: { children: React.ReactNode; lab
   );
 }
 
+function SmoothHeightBox({ children, className = '' }: { children: React.ReactNode; className?: string }) {
+  const innerRef = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number | 'auto'>('auto');
+
+  useEffect(() => {
+    const el = innerRef.current;
+    if (!el) return;
+    const update = () => {
+      const next = Math.ceil(el.scrollHeight);
+      if (next > 0) setHeight(next);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  return (
+    <motion.div
+      animate={{ height }}
+      transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+      style={{ flex: '0 1 auto' }}
+      className="overflow-y-auto overflow-x-auto custom-scrollbar min-h-0"
+    >
+      <div ref={innerRef} className={className}>{children}</div>
+    </motion.div>
+  );
+}
+
 export default function VuKhiThuaAnh() {
   const items: GameItem[] = vuKhiData;
   const [activeWeapon, setActiveWeapon] = useState<WeaponKey>('cung');
@@ -408,11 +539,14 @@ export default function VuKhiThuaAnh() {
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [compareItems, setCompareItems] = useState<GameItem[]>([]);
   const [compareOpen, setCompareOpen] = useState(false);
+  const [compareWeapons, setCompareWeapons] = useState<WeaponKey[]>(['cung', 'song-dao', 'kiem', 'o']);
+  const [compareTab, setCompareTab] = useState<'content' | 'detail'>('content');
 
   const getWeaponMeta = (item: GameItem) => {
     const stat = item.stats?.[0] ?? '';
     if (stat.includes('Song Đao')) return WEAPON_TABS[1];
     if (stat.includes('Kiếm')) return WEAPON_TABS[2];
+    if (stat.includes('Thừa Ảnh Ô') || stat.includes('Ô')) return WEAPON_TABS[3];
     return WEAPON_TABS[0];
   };
 
@@ -420,26 +554,49 @@ export default function VuKhiThuaAnh() {
     setCompareItems(prev => {
       const exists = prev.some(i => i.name === item.name);
       if (exists) return prev.filter(i => i.name !== item.name);
-      if (prev.length >= 4) return prev;
+      if (prev.length >= 5) return prev;
       return [...prev, item];
     });
+    const metaKey = getWeaponMeta(item).key;
+    setCompareWeapons(prev => (prev.includes(metaKey) ? prev : [...prev, metaKey]));
+  };
+
+  const toggleCompareWeapon = (key: WeaponKey) => {
+    setCompareWeapons(prev =>
+      prev.includes(key)
+        ? prev.length > 1
+          ? prev.filter(k => k !== key)
+          : prev
+        : [...prev, key]
+    );
   };
 
   const CROSS_COMPARE_GROUPS: { label: string; match: (item: GameItem) => boolean }[] = [
     { label: 'Đỡ Đòn', match: it => it.name.startsWith('Đỡ Đòn') },
     { label: 'Né Hoàn Hảo', match: it => it.name.startsWith('Né Hoàn Hảo') },
-    { label: 'Truy Kích Thừa Ảnh', match: it => it.name.startsWith('Truy Kích Thừa Ảnh') },
-    { label: 'Cộng Hưởng', match: it => it.name.startsWith('Cộng Hưởng') },
-    { label: 'Truy Kích Liên Kích', match: it => it.name.startsWith('Truy Kích Liên Kích') },
+    { label: 'Truy Kích Thừa Ảnh', match: it => it.name.includes('Truy Kích') && it.name.includes('Thừa Ảnh') },
+    { label: 'Cộng Hưởng', match: it => it.name.startsWith('Cộng Hưởng') || it.name.startsWith('Cộng Minh') },
+    { label: 'Truy Kích Liên Kích', match: it => it.name.startsWith('Truy Kích Liên Kích') || it.name.startsWith('Liên Hiệp Truy Kích') },
   ];
 
   const openGroupCompare = (match: (item: GameItem) => boolean) => {
-    const matched = items.filter(match).slice(0, 4);
+    const matched = items.filter(match);
     if (matched.length > 0) {
       setCompareItems(matched);
+      setCompareWeapons(Array.from(new Set(matched.map(it => getWeaponMeta(it).key))));
       setCompareOpen(true);
     }
   };
+
+  const visibleCompareItems = useMemo(
+    () => compareItems.filter(item => compareWeapons.includes(getWeaponMeta(item).key)),
+    [compareItems, compareWeapons]
+  );
+
+  const availableCompareWeapons = useMemo(
+    () => WEAPON_TABS.filter(w => compareItems.some(it => getWeaponMeta(it).key === w.key)),
+    [compareItems]
+  );
 
   useEffect(() => {
     try {
@@ -456,6 +613,7 @@ export default function VuKhiThuaAnh() {
     'cung':     'Thừa Ảnh Cung',
     'song-dao': 'Thừa Ảnh Song Đao',
     'kiem':     'Thừa Ảnh Kiếm',
+    'o':        'Thừa Ảnh Ô',
   };
 
   const weaponItems = useMemo(() =>
@@ -509,19 +667,6 @@ export default function VuKhiThuaAnh() {
     });
     return result;
   };
-
-  const colWidths = useMemo(() => {
-    const measure = (text: string, font = '14px NghichThuyHan, sans-serif') => {
-      const canvas = document.createElement('canvas');
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return text.length * 8;
-      ctx.font = font;
-      return ctx.measureText(text).width;
-    };
-    const pad = 40;
-    const nameW = Math.max(measure('TÊN', 'bold 14px NghichThuyHan'), ...filteredItems.map(i => measure(i.name, 'bold 16px NghichThuyHan')), ...filteredItems.map(i => measure(i.nameZh || '', '16px serif'))) + pad;
-    return { img: 100, name: Math.ceil(nameW) };
-  }, [filteredItems]);
 
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }} className="p-4 sm:p-6 w-full">
@@ -651,12 +796,12 @@ export default function VuKhiThuaAnh() {
 
         <div className="h-px w-full" style={{ backgroundColor: 'var(--border)' }} />
 
-        {/* So sánh nhanh giữa 3 vũ khí */}
+        {/* So sánh nhanh giữa 4 vũ khí */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1 text-[10.5px] font-black uppercase tracking-wider mr-1" style={{ color: 'var(--text-3)' }}>
               <GitCompareArrows size={12} style={{ color: '#dc2626' }} />
-              So sánh 3 vũ khí
+              So sánh 4 vũ khí
             </span>
             {CROSS_COMPARE_GROUPS.map(g => (
               <motion.button
@@ -686,7 +831,7 @@ export default function VuKhiThuaAnh() {
             ))}
           </div>
           <span className="text-[11.5px]" style={{ color: 'var(--text-3)' }}>
-            Hoặc giữ <kbd className="px-1.5 py-0.5 rounded border text-[10.5px] font-bold" style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-2)' }}>Ctrl</kbd> + click để tự chọn (có thể đổi tab vũ khí, tối đa 4).
+            Hoặc giữ <kbd className="px-1.5 py-0.5 rounded border text-[10.5px] font-bold" style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-2)' }}>Ctrl</kbd> + click để tự chọn (có thể đổi tab vũ khí, tối đa 5).
           </span>
         </div>
       </div>
@@ -749,7 +894,7 @@ export default function VuKhiThuaAnh() {
                         </div>
                         <div className="flex-1 min-w-0">
                           <h3
-                            className="text-lg leading-tight"
+                            className="text-lg leading-tight whitespace-nowrap"
                             style={{ color: 'var(--text-1)', fontFamily: 'var(--font-skill)', fontWeight: 100 }}
                           >
                             {item.name}
@@ -809,16 +954,11 @@ export default function VuKhiThuaAnh() {
             style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
           >
             <div className="overflow-x-auto custom-scrollbar">
-              <table className="border-collapse text-left" style={{ width: '100%', tableLayout: 'fixed' }}>
-                <colgroup>
-                  <col style={{ width: `${colWidths.img}px` }} />
-                  <col style={{ width: `${colWidths.name}px` }} />
-                  <col />
-                </colgroup>
+              <table className="border-collapse text-left" style={{ width: '100%' }}>
                 <thead>
                   <tr style={{ backgroundColor: 'var(--bg-card)', borderBottom: '1px solid var(--border)' }}>
                     {['Hình ảnh', 'Tên', 'Chi tiết'].map((h, idx, arr) => (
-                      <th key={h} className="px-4 py-3.5 text-sm font-black uppercase tracking-wider text-center whitespace-nowrap"
+                      <th key={h} className={`px-4 py-3.5 text-sm font-black uppercase tracking-wider text-center whitespace-nowrap ${idx < 2 ? 'w-px' : ''}`}
                         style={{ color: 'var(--text-1)', borderRight: idx < arr.length - 1 ? '1px solid var(--border)' : 'none' }}>
                         {h}
                       </th>
@@ -860,7 +1000,7 @@ export default function VuKhiThuaAnh() {
                           transition: 'background-color 0.2s ease, box-shadow 0.2s ease',
                         }}
                       >
-                        <td className="text-center py-2.5 px-2" style={{ borderRight: '1px solid var(--border)', overflow: 'hidden' }}>
+                        <td className="text-center py-2.5 px-2 w-px whitespace-nowrap" style={{ borderRight: '1px solid var(--border)' }}>
                           <div
                             className="w-20 h-20 mx-auto flex items-center justify-center overflow-hidden"
                             style={{
@@ -871,13 +1011,13 @@ export default function VuKhiThuaAnh() {
                             {item.imageUrl ? <img src={item.imageUrl} alt={item.name} className="w-full h-full object-contain" /> : <span className="text-3xl">📜</span>}
                           </div>
                         </td>
-                        <td className="px-5 py-4 text-center" style={{ borderRight: '1px solid var(--border)' }}>
+                        <td className="px-5 py-4 text-center w-px whitespace-nowrap" style={{ borderRight: '1px solid var(--border)' }}>
                           <div className="flex flex-col items-center gap-0.5">
-                            <span className="text-xl tracking-tight" style={{ color: 'var(--text-1)', fontFamily: 'var(--font-skill)', fontWeight: 100 }}>{item.name}</span>
-                            {item.nameZh && <span className="text-base font-chinese" style={{ color: 'var(--text-2)' }}>{item.nameZh}</span>}
+                            <span className="text-xl tracking-tight whitespace-nowrap" style={{ color: 'var(--text-1)', fontFamily: 'var(--font-skill)', fontWeight: 100, whiteSpace: 'nowrap', display: 'block' }}>{item.name}</span>
+                            {item.nameZh && <span className="text-base font-chinese whitespace-nowrap" style={{ color: 'var(--text-2)' }}>{item.nameZh}</span>}
                           </div>
                         </td>
-                        <td className="px-6 py-4 font-medium leading-relaxed max-w-md" style={{ color: 'var(--text-1)', fontSize: '14px' }}>
+                        <td className="px-6 py-4 font-medium leading-relaxed" style={{ color: 'var(--text-1)', fontSize: '14px' }}>
                           {highlightText(item.details)}
                         </td>
                       </tr>
@@ -1136,15 +1276,17 @@ export default function VuKhiThuaAnh() {
               animate={{ scale: 1, y: 0, opacity: 1 }}
               exit={{ scale: 0.96, y: 12, opacity: 0 }}
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="rounded-2xl shadow-2xl max-w-[1400px] w-full max-h-[88vh] flex flex-col overflow-hidden border"
+              className={`rounded-2xl shadow-2xl w-full max-h-[92vh] flex flex-col overflow-hidden border transition-[max-width] duration-300 ease-out ${
+                visibleCompareItems.length >= 5 ? 'max-w-[98vw]' : 'max-w-[1400px]'
+              }`}
               style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
               onClick={e => e.stopPropagation()}
             >
               <div className="flex items-center justify-between gap-3 px-6 py-4 border-b" style={{ borderColor: 'var(--border)' }}>
-                <div className="flex items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <GitCompareArrows size={18} style={{ color: '#dc2626' }} />
                   <h3 className="text-base font-black" style={{ color: 'var(--text-1)' }}>
-                    So sánh kỹ năng vũ khí Thừa Ảnh ({compareItems.length})
+                    So sánh kỹ năng vũ khí Thừa Ảnh ({visibleCompareItems.length})
                   </h3>
                 </div>
                 <button
@@ -1158,38 +1300,133 @@ export default function VuKhiThuaAnh() {
                 </button>
               </div>
 
-              <div className="px-5 pb-5 pt-0 overflow-y-auto custom-scrollbar flex-1 min-h-0">
+              <div
+                className="flex flex-wrap items-center justify-between gap-2.5 px-6 py-2.5 border-b"
+                style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)' }}
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  {availableCompareWeapons.length > 1 && (
+                    <>
+                      <span className="text-[11px] font-black uppercase tracking-wider mr-1" style={{ color: 'var(--text-3)' }}>
+                        Hiển thị vũ khí
+                      </span>
+                      {availableCompareWeapons.map(w => {
+                        const active = compareWeapons.includes(w.key);
+                        return (
+                          <button
+                            key={w.key}
+                            type="button"
+                            onClick={() => toggleCompareWeapon(w.key)}
+                            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold border cursor-pointer transition-all"
+                            style={
+                              active
+                                ? {
+                                    backgroundColor: w.colorLight,
+                                    borderColor: w.colorBorder,
+                                    color: w.color,
+                                  }
+                                : {
+                                    backgroundColor: 'var(--bg-card)',
+                                    borderColor: 'var(--border)',
+                                    color: 'var(--text-3)',
+                                    opacity: 0.72,
+                                  }
+                            }
+                          >
+                            <span
+                              className="w-1.5 h-1.5 rounded-full shrink-0"
+                              style={{ backgroundColor: active ? w.color : 'var(--text-3)' }}
+                            />
+                            {w.label}
+                          </button>
+                        );
+                      })}
+                      {compareWeapons.length < availableCompareWeapons.length && (
+                        <button
+                          type="button"
+                          onClick={() => setCompareWeapons(availableCompareWeapons.map(w => w.key))}
+                          className="text-xs font-bold cursor-pointer ml-1"
+                          style={{ color: '#dc2626' }}
+                        >
+                          Hiện tất cả
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+
                 <div
-                  className={`grid grid-cols-1 gap-4 pt-4 ${
-                    compareItems.length === 1
-                      ? 'max-w-lg mx-auto'
-                      : compareItems.length === 2
-                        ? 'md:grid-cols-2'
-                        : compareItems.length === 3
-                          ? 'md:grid-cols-3'
-                          : 'md:grid-cols-2 xl:grid-cols-4'
+                  className="inline-flex items-center p-0.5 rounded-xl border ml-auto shrink-0"
+                  style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
+                  role="tablist"
+                  aria-label="Chuyển đổi nội dung so sánh"
+                >
+                  {([
+                    { key: 'content', label: 'Nội dung' },
+                    { key: 'detail', label: 'Chi tiết' },
+                  ] as const).map(tab => {
+                    const active = compareTab === tab.key;
+                    return (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setCompareTab(tab.key)}
+                        className="relative px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors whitespace-nowrap"
+                        style={{ color: active ? '#dc2626' : 'var(--text-3)' }}
+                      >
+                        {active && (
+                          <motion.span
+                            layoutId="vukhi-compare-tab"
+                            transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                            className="absolute inset-0 rounded-lg border"
+                            style={{
+                              backgroundColor: 'rgba(220,38,38,0.1)',
+                              borderColor: 'rgba(220,38,38,0.35)',
+                            }}
+                          />
+                        )}
+                        <span className="relative z-10">{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <SmoothHeightBox className="px-3.5 pb-4 pt-0">
+                <div
+                  className={`pt-4 gap-3 ${
+                    visibleCompareItems.length === 1
+                      ? 'grid grid-cols-1 max-w-lg mx-auto'
+                      : visibleCompareItems.length === 2
+                        ? 'grid grid-cols-1 md:grid-cols-2'
+                        : visibleCompareItems.length === 3
+                          ? 'grid grid-cols-1 md:grid-cols-3'
+                          : 'grid grid-flow-col auto-cols-[minmax(230px,1fr)]'
                   }`}
                 >
-                  {compareItems.map(item => {
+                  {visibleCompareItems.map(item => {
                     const meta = getWeaponMeta(item);
+                    const isCompact = visibleCompareItems.length >= 5;
                     return (
                       <div
                         key={item.name}
-                        className="rounded-2xl border flex flex-col"
+                        className="rounded-2xl border flex flex-col min-w-0"
                         style={{
                           backgroundColor: 'var(--bg-sunken)',
                           borderColor: meta.colorBorder,
                         }}
                       >
                         <div
-                          className="sticky top-0 z-10 flex items-start gap-3 p-3.5 rounded-t-2xl border-b"
+                          className={`sticky top-0 z-10 flex items-start gap-2.5 rounded-t-2xl border-b ${isCompact ? 'p-3' : 'p-3.5'}`}
                           style={{
                             backgroundColor: 'var(--bg-card)',
                             borderColor: meta.colorBorder,
                             boxShadow: '0 4px 10px -8px rgba(0,0,0,0.22)',
                           }}
                         >
-                          <div className="w-12 h-12 overflow-hidden shrink-0 flex items-center justify-center">
+                          <div className={`${isCompact ? 'w-10 h-10' : 'w-12 h-12'} overflow-hidden shrink-0 flex items-center justify-center`}>
                             {item.imageUrl ? (
                               <img src={item.imageUrl} alt={item.name} className="w-full h-full object-contain" />
                             ) : (
@@ -1197,7 +1434,7 @@ export default function VuKhiThuaAnh() {
                             )}
                           </div>
                           <div className="flex-1 min-w-0">
-                            <h4 className="text-base leading-tight" style={{ color: 'var(--text-1)', fontFamily: 'var(--font-skill)', fontWeight: 100 }}>
+                            <h4 className={`${isCompact ? 'text-[14.5px]' : 'text-base'} leading-tight`} style={{ color: 'var(--text-1)', fontFamily: 'var(--font-skill)', fontWeight: 100 }}>
                               {item.name}
                             </h4>
                             {item.nameZh && (
@@ -1230,25 +1467,34 @@ export default function VuKhiThuaAnh() {
                           </button>
                         </div>
 
-                        <div className="p-4 flex flex-col gap-3 flex-1">
-                          <div className="text-[13px] leading-relaxed font-medium" style={{ color: 'var(--text-1)' }}>
-                            {highlightText(item.details)}
-                          </div>
-
-                          {item.detail && (
-                            <div className="pt-2.5 mt-auto border-t text-[12.5px] leading-relaxed" style={{ borderColor: 'var(--border)', color: 'var(--text-2)' }}>
-                              <div className="text-[10.5px] font-black uppercase tracking-wider mb-1" style={{ color: 'var(--text-3)' }}>
-                                Chỉ số chi tiết
-                              </div>
-                              {highlightText(item.detail)}
-                            </div>
-                          )}
+                        <div className="p-4 flex flex-col flex-1 overflow-hidden">
+                          <AnimatePresence mode="wait" initial={false}>
+                            <motion.div
+                              key={compareTab}
+                              initial={{ opacity: 0, y: 6 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0, y: -6 }}
+                              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                              className="text-[13px] leading-relaxed font-medium"
+                              style={{ color: 'var(--text-1)' }}
+                            >
+                              {compareTab === 'content' ? (
+                                highlightText(item.details)
+                              ) : item.detail ? (
+                                highlightText(item.detail)
+                              ) : (
+                                <span className="text-xs italic" style={{ color: 'var(--text-3)' }}>
+                                  Không có chỉ số chi tiết.
+                                </span>
+                              )}
+                            </motion.div>
+                          </AnimatePresence>
                         </div>
                       </div>
                     );
                   })}
                 </div>
-              </div>
+              </SmoothHeightBox>
 
               <div className="px-6 py-4 border-t flex items-center justify-end gap-2.5" style={{ borderColor: 'var(--border)' }}>
                 <button

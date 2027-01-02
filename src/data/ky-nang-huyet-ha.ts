@@ -30,13 +30,37 @@ export const kyNangHuyetHaData: GameItem[] = [
 		icon: '🛡️',
 	},
 	{
+		name: 'Vô Song Tảo Lục Hợp',
+		nameZh: '无双扫六合',
+		category: 'Kỹ năng',
+		monPhai: 'Huyết Hà',
+		itemType: 'Cốt lõi dùng chung',
+		stats: ['Đỡ Đòn', 'Khống Chế Cứng'],
+		tags: ['Đỡ Đòn', 'Khống Chế Cứng'],
+		details: `Liên tục quét thương trên phạm vi rộng với nhiều đòn đánh liên tiếp. Đòn đánh thứ nhất và thứ hai nhận hiệu quả {Đỡ Đòn}, trong đó đòn thứ hai bổ sung hiệu ứng {Khiêu}. Đòn đánh cuối cùng tung ra một cú bổ thương mạnh trong trạng thái {Bá Thể}. Thời gian hồi chiêu tăng dần theo số đoạn thi triển. Khi tấn công quái vật, thời gian hồi chiêu kỹ năng được giảm.
+• {Vô Úy}: Khi đánh trúng mục tiêu, hồi phục {Khí Huyết} và nhận {Kháng Thủ Lĩnh}.
+• {Hoành Tảo}: Sát thương kèm hiệu ứng {Phá Khiên}, tối đa nhận được {2 điểm Thương Hồn}.
+• {Quần Chiến}: Khi xung quanh có ít nhất {5 người chơi phe địch}, lượng {Khí Huyết} hồi phục tăng {120%}.`,
+		detail: `• Đòn đánh thứ nhất: {36.017} sát thương ngoại công
+• Đòn đánh thứ hai: {94.288} sát thương ngoại công
+• Đòn đánh thứ ba: {90.628} sát thương ngoại công
+• Giảm sát thương ở đòn thứ ba: {50%}
+• Sát thương cộng thêm lên quái vật: {30%}
+• Kháng Thủ Lĩnh: {10%}
+• Giới hạn Phá Khiên: tương đương {18%} Khí Huyết tối đa của mục tiêu
+• Lượng Khí Huyết hồi phục: tối đa {40%} Khí Huyết
+• Hồi chiêu: {15 giây}`,
+		upgrade: '',
+		imageUrl: '/images/ky-nang-mon-phai/huyet-ha/v%C3%B4%20song%20t%E1%BA%A3o%20l%E1%BB%A5c%20h%E1%BB%A3p.png',
+	},
+	{
 		name: 'Thiết Họa Ngân Câu',
 		nameZh: '铁画银钩',
 		category: 'Kỹ năng',
 		monPhai: 'Huyết Hà',
 		itemType: 'Cốt lõi phó bản',
-		stats: ['Bạo Phát', 'Thương Hồn'],
-		tags: ['Bạo Phát', 'Thương Hồn'],
+		stats: ['Bạo Phát'],
+		tags: ['Bạo Phát'],
 		details: `Vung trường thương, chém hai nhát liên tiếp vào kẻ địch phía trước.
 • {Thương Hồn}: Càng đánh càng mạnh. Liên chiêu {Thích Khiêu} và một số kỹ năng có thể cộng dồn tầng Thương Hồn, tối đa {3 tầng}.
 • {Hồng Liên}: Tiêu hao toàn bộ Thương Hồn để tung đòn kết liễu chém vào kẻ địch phía trước. Tiêu hao càng nhiều Thương Hồn, sát thương càng cao, đồng thời gây thêm sát thương lên quái.`,
@@ -54,8 +78,8 @@ export const kyNangHuyetHaData: GameItem[] = [
 		category: 'Kỹ năng',
 		monPhai: 'Huyết Hà',
 		itemType: 'Dùng chung',
-		stats: ['Khống Chế Mạnh', 'Di Chuyển', 'Thương Hồn'],
-		tags: ['Khống Chế Mạnh', 'Di Chuyển', 'Thương Hồn'],
+		stats: ['Khống Chế Mạnh', 'Di Chuyển'],
+		tags: ['Khống Chế Mạnh', 'Di Chuyển'],
 		details: `Đá trường thương bay về phía trước, gây {Định Thân} và kéo kẻ địch về phía thương. Thi triển lần nữa để nhảy đến vị trí trường thương, gây {Hất Tung}. Hiệu ứng Hất Tung và chiêu thức {Khiêu} dùng chung thời gian hồi chiêu.
 • {Lăng Vân}: Khi không Hất Tung được kẻ địch, thời gian hồi chiêu của {Khiêu} giảm.
 • {Thương Hồn}: Khi thi triển kỹ năng trong chiến đấu sẽ nhận Thương Hồn.
@@ -75,8 +99,8 @@ export const kyNangHuyetHaData: GameItem[] = [
 		category: 'Kỹ năng',
 		monPhai: 'Huyết Hà',
 		itemType: 'Dùng chung',
-		stats: ['Hồi Phục', 'Tùy Thế', 'Phòng Ngự Thủ Lĩnh'],
-		tags: ['Hồi Phục', 'Tùy Thế', 'Phòng Ngự Thủ Lĩnh'],
+		stats: ['Hồi Phục', 'Kháng Boss'],
+		tags: ['Hồi Phục', 'Kháng Boss'],
 		details: `Kích hoạt sức mạnh {Khí huyết}, gây sát thương liên tục lên kẻ địch xung quanh và nhận {Phòng ngự thủ lĩnh}.
 • {Ẩm Ý}: Đòn đánh cuối gây sát thương kết liễu dựa trên tổng số kẻ địch bị kỹ năng đánh trúng, đồng thời hồi phục {Khí huyết} cho bản thân.
 • {Tùy Thế}: Có thể thi triển trong khi sử dụng các kỹ năng khác mà không làm gián đoạn kỹ năng đang thi triển.`,
@@ -123,8 +147,8 @@ export const kyNangHuyetHaData: GameItem[] = [
 		category: 'Kỹ năng',
 		monPhai: 'Huyết Hà',
 		itemType: 'Đấu trường',
-		stats: ['Di Chuyển', 'Trọng Thương', 'Thương Hồn'],
-		tags: ['Di Chuyển', 'Trọng Thương', 'Thương Hồn'],
+		stats: ['Di Chuyển', 'Trọng Thương'],
+		tags: ['Di Chuyển', 'Trọng Thương'],
 		details: `Đòn thứ nhất đâm nhanh về phía trước, đòn thứ hai lao về phía mục tiêu rồi quét ngang.
 • {Đoạn}: Khi đánh trúng gây hiệu quả {Trọng Thương}.
 • {Thương Hồn}: Khi thi triển kỹ năng trong chiến đấu sẽ nhận Thương Hồn.
@@ -165,8 +189,8 @@ export const kyNangHuyetHaData: GameItem[] = [
 		category: 'Kỹ năng',
 		monPhai: 'Huyết Hà',
 		itemType: 'Phó bản',
-		stats: ['Khiên Hộ Thuẫn', 'Hỗ Trợ', 'Thiên Thương'],
-		tags: ['Khiên Hộ Thuẫn', 'Hỗ Trợ', 'Thiên Thương'],
+		stats: ['Khiên Hộ Thuẫn', 'Hỗ Trợ'],
+		tags: ['Khiên Hộ Thuẫn', 'Hỗ Trợ'],
 		details: `Áp dụng dấu ấn bảo hộ, giúp bản thân và đồng đội được chọn nhận {Khiên hộ thuẫn} và {Thiên Thương}.
 • {Thiên Thương}: Khi đồng đội được bảo hộ rơi vào trạng thái nguy cấp, Thiên Thương tự động kích hoạt để chống chịu sát thương và hồi phục một lượng {Khí huyết} nhất định.
 • {Nghĩa Tâm}: Chỉ có thể áp dụng dấu ấn bảo hộ lên một mục tiêu duy nhất. Trong một khoảng thời gian, không thể thay đổi mục tiêu được bảo hộ.`,
@@ -279,8 +303,8 @@ export const kyNangHuyetHaData: GameItem[] = [
 		category: 'Kỹ năng',
 		monPhai: 'Huyết Hà',
 		itemType: 'Dùng chung',
-		stats: ['Bị Động', 'Hồi Phục', 'Bất Khuất'],
-		tags: ['Bị Động', 'Hồi Phục', 'Bất Khuất'],
+		stats: ['Bị Động', 'Hồi Phục'],
+		tags: ['Bị Động', 'Hồi Phục'],
 		details: `Khi rơi vào trạng thái {nguy cấp}, nhận đầy điểm {Bất Khuất}, đồng thời hồi phục {Khí huyết} cho bản thân.
 • {Quần Chiến}: Khi xung quanh có ít nhất {5 người chơi địch}, tổng lượng Khí huyết hồi phục tăng {60%}.
 • Kỹ năng bị động của Huyết Hà, {không cần trang bị}.`,

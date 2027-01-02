@@ -2,6 +2,148 @@ import { GameItem } from '../types';
 
 export const kyNangGiangHoData: GameItem[] = [
 {
+  name: 'Phi Quang Truy Vũ',
+  nameZh: '飞光追羽',
+  category: 'Kỹ năng',
+  monPhai: 'Bách Gia',
+  itemType: 'PVP',
+  stats: ['Đấu Trường', 'Dịch Chuyển'],
+  tags: ['Đấu Trường', 'Dịch Chuyển'],
+  details: `Chọn một kẻ địch làm mục tiêu rồi nhảy vượt qua, đồng thời thực hiện nhiều lần bắn tên từ trên không.
+• Nhánh kỹ năng này không thuộc {Võ Học Thừa Ảnh}, không thể kích hoạt {Thừa Ảnh Truy Kích}.`,
+  detail: `• Tổng sát thương mũi tên: {12524} sát thương Ngoại Công.
+• Hồi chiêu: {18 giây}.`,
+  upgrade: ``,
+  imageUrl: '/images/ky-nang-bach-gia/Phi Quang Truy Vũ.png',
+},
+{
+  name: 'Phi Quang Truy Vũ · Cung',
+  nameZh: '飞光追羽·弓',
+  category: 'Kỹ năng',
+  monPhai: 'Bách Gia',
+  itemType: 'PVP',
+  stats: ['Đấu Trường', 'Thừa Ảnh Cung', 'Đỡ Đòn', 'Dịch Chuyển'],
+  tags: ['Đấu Trường', 'Thừa Ảnh Cung', 'Đỡ Đòn', 'Dịch Chuyển'],
+  details: `Giương cung tích lực, nhận {Khiên} bằng {10%} Khí Huyết tối đa và bắn ra một lượng lớn mũi tên gây sát thương. Trong quá trình tụ lực nhận hiệu quả {Đỡ Đòn}. Có thể sử dụng {Yến Hồi Phong} để điều chỉnh vị trí, đồng thời kết thúc trạng thái tụ lực và đỡ đòn, nhanh chóng bắn ra mũi tên kết liễu.
+• {Thừa Ảnh Phá Cảnh}: Sau khi hoàn thành Phá Cảnh, triệu hồi tàn ảnh cùng tham gia bắn tên, gây thêm sát thương.
+• {Võ Học Thừa Ảnh}: Sau khi thi triển, có thể kích hoạt kỹ năng {Thừa Ảnh Truy Kích} của vũ khí đang trang bị.`,
+  detail: `• Tổng sát thương cơ bản: {13749} sát thương Ngoại Công.
+• Tổng sát thương tối đa: {44623} sát thương Ngoại Công.
+• Tổng sát thương tàn ảnh: {6784} sát thương Ngoại Công.
+• Khiên trong thời gian thi triển kỹ năng: {10%} Khí Huyết tối đa.
+• Hồi chiêu: {22 giây}.`,
+  upgrade: ``,
+  imageUrl: '/images/ky-nang-bach-gia/Phi Quang Truy Vũ · Cung.png',
+},
+{
+  name: 'Giác · Phiên Hoa Túy Vũ',
+  nameZh: '觉·翩花醉雨',
+  category: 'Kỹ năng',
+  monPhai: 'Quần Hiệp',
+  itemType: 'PVE - PVP',
+  stats: ['Thông Dụng', 'Thừa Ảnh Ô', 'Dịch Chuyển'],
+  tags: ['Thông Dụng', 'Thừa Ảnh Ô', 'Dịch Chuyển'],
+  details: `Vung ô hoa, bay lên không trung múa lượn, liên tục phóng ra {Phong Hoa} và gây lượng lớn sát thương khi kết thúc. Trong thời gian thi triển kỹ năng, nhận hiệu quả {giảm sát thương}, {tăng tốc độ di chuyển} và {Bá Thể} trong thời gian ngắn.
+• Khi được thi triển bởi {Tố Tâm} hoặc {Diệu Âm}, tăng lực tấn công và khả năng {Phá Phòng} cho các thành viên trong tổ đội. Hiệu quả buff tổ đội (Quần Hiệp) chỉ có thể đồng thời kích hoạt một loại.
+• {Thừa Ảnh Phá Cảnh}: Sau khi hoàn thành Phá Cảnh, sử dụng {Thừa Ảnh Ô} để tấn công.
+• {Võ Học Thừa Ảnh}: Sau khi thi triển, có thể kích hoạt kỹ năng {Thừa Ảnh Truy Kích} của vũ khí đang trang bị.
+• {Chế độ phó bản}: Trong chế độ phó bản hoặc khi thi triển lên quái, kỹ năng sẽ trực tiếp thực hiện đòn tấn công kết thúc.`,
+  detail: `• Tổng sát thương Phong Hoa duy trì: {23227} sát thương Ngoại Công.
+• Sát thương Phong Hoa kết thúc: {37162} sát thương Ngoại Công.
+• Sát thương Phong Hoa kết thúc gây ra cho quái tăng {400%}.
+• Tốc độ di chuyển tăng trong thời gian thi triển: tối đa {100%}.
+• Giảm sát thương trong thời gian thi triển: {20%}.
+• Thời gian duy trì Bá Thể: {1,3 giây}.
+• Hồi chiêu: {30 giây}.`,
+  upgrade: `• Cấp 1: Tăng sát thương khoảng {4%–7%} dựa trên {Lực Lượng} / {Khí Hải}.
+• Cấp 2: Hiệu quả giảm sát thương tăng từ {20%} lên {30%}.
+• Cấp 3: Phong Hoa kết thúc gây thêm {20%} sát thương lên mục tiêu.
+• Cấp 4: Trong thời gian thi triển kỹ năng, nhận {20%} {Kháng Viễn Trình}.
+• Cấp 5: Sau khi thi triển, nhận {50} điểm tăng lực tấn công và {2%} {Khắc Chế Thủ Lĩnh}, duy trì {40 giây}.`,
+  imageUrl: '/images/ky-nang-quan-hiep/Giác · Phiên Hoa Túy Vũ.png',
+},
+{
+  name: 'Toàn Hoa Khinh Tuyết',
+  nameZh: '旋花轻雪',
+  category: 'Kỹ năng',
+  monPhai: 'Bách Gia',
+  itemType: 'PVE - PVP',
+  stats: ['Thông Dụng', 'Thừa Ảnh Ô'],
+  tags: ['Thông Dụng', 'Thừa Ảnh Ô'],
+  details: `Ném ô ra phía trước, khiến ô xoay tròn chém vào kẻ địch phía trước, gây sát thương phạm vi.
+• {Thừa Ảnh Phá Cảnh}: Sau khi hoàn thành Phá Cảnh, sử dụng {Thừa Ảnh Ô} để tấn công.
+• {Võ Học Thừa Ảnh}: Sau khi thi triển, có thể kích hoạt kỹ năng {Thừa Ảnh Truy Kích} của vũ khí đang trang bị.`,
+  detail: `• Sát thương phạm vi: {59141} sát thương Ngoại Công.
+• Tăng {124%} sát thương gây ra cho quái.
+• Hồi chiêu: {20 giây}.`,
+  upgrade: ``,
+  imageUrl: '/images/ky-nang-bach-gia/Toàn Hoa Khinh Tuyết.png',
+},
+{
+  name: 'Ô Vũ Thanh Lam',
+  nameZh: '伞舞清岚',
+  category: 'Kỹ năng',
+  monPhai: 'Bách Gia',
+  itemType: 'PVE',
+  stats: ['Phó Bản', 'Thừa Ảnh Ô', 'Hỗ Trợ', 'Cường Hóa'],
+  tags: ['Phó Bản', 'Thừa Ảnh Ô', 'Hỗ Trợ', 'Cường Hóa'],
+  details: `Cầm ô hóa thành làn gió thanh khiết, cung cấp hiệu quả tăng {Khắc Chế Thủ Lĩnh} và {lực tấn công} cho bản thân cùng đồng đội xung quanh. Kỹ năng này có thời gian hồi chiêu chung cho toàn tổ đội.
+• {Thừa Ảnh Phá Cảnh}: Sau khi hoàn thành Phá Cảnh, tăng thời gian duy trì hiệu quả buff.
+• {Võ Học Thừa Ảnh}: Sau khi thi triển, có thể kích hoạt kỹ năng {Thừa Ảnh Truy Kích} của vũ khí đang trang bị.`,
+  detail: `• Khắc Chế Thủ Lĩnh: {2%}.
+• Tăng lực tấn công: {2%}.
+• Thời gian duy trì (bao gồm Phá Cảnh): {35 giây}.
+• Thời gian hồi chiêu chung của tổ đội: {30 giây}.
+• Hồi chiêu: {30 giây}.`,
+  upgrade: ``,
+  imageUrl: '/images/ky-nang-bach-gia/Ô Vũ Thanh Lam.png',
+},
+{
+  name: 'Phản Kích · Ô',
+  nameZh: '反击·伞',
+  category: 'Kỹ năng',
+  monPhai: 'Bình Thiên Môn',
+  itemType: 'PVP',
+  stats: ['Đấu Trường', 'Thừa Ảnh Ô', 'Phản Kích'],
+  tags: ['Đấu Trường', 'Thừa Ảnh Ô', 'Phản Kích'],
+  details: `Tiến vào trạng thái phản kích. Khi chịu đòn tấn công từ kẻ địch trong phạm vi nhất định, sẽ kích hoạt phản kích, gây hiệu quả {Khống Chế Cứng} không thể đỡ đòn, đánh bay và sát thương. Bản thân nhận {Bá Thể}, đồng thời liên tục điều khiển ô bắn đạn tấn công kẻ địch. Trong thời gian điều khiển, liên tục nhận {Khiên}.
+• Khi phản kích thành công, giảm {4 giây} thời gian hồi chiêu.
+• {Thừa Ảnh Phá Cảnh}: Sau khi hoàn thành Phá Cảnh, sử dụng {Thừa Ảnh Ô} để thực hiện phản kích.
+• {Hồi Chiêu Chung}: Khi mang theo kỹ năng khác có nhãn {Phản Kích}, thời gian hồi chiêu tăng thêm {20 giây}.`,
+  detail: `• Sát thương Phản Đòn: {15307} sát thương Ngoại Công.
+• Tổng sát thương đạn truy kích: {35717} sát thương Ngoại Công.
+• Phạm vi phản kích: {10 trượng}.
+• Lượng Khiên nhận được: {5%} Khí Huyết tối đa / {1 giây}.
+• Thời gian duy trì Bá Thể: {1 giây}.
+• Hồi chiêu: {30 giây}.`,
+  upgrade: ``,
+  imageUrl: '/images/ky-nang-bach-gia/Phản Kích · Ô.png',
+},
+{
+  name: 'Lãm Nguyệt Như Câu',
+  nameZh: '凛月如钩',
+  category: 'Kỹ năng',
+  monPhai: 'Bách Gia',
+  itemType: 'PVE - PVP',
+  stats: ['Thông Dụng', 'Cốt Lõi', 'Thừa Ảnh Kiếm', 'Tụ Lực'],
+  tags: ['Thông Dụng', 'Cốt Lõi', 'Thừa Ảnh Kiếm', 'Tụ Lực'],
+  details: `Nhấn giữ để tụ lực, sau đó vung ra kiếm khí lạnh lẽo. Trong thời gian tụ lực nhận hiệu quả {giảm sát thương}. Khi trúng mục tiêu, kiếm khí sẽ lưu lại và liên tục gây sát thương; nếu không trúng mục tiêu, kiếm khí sẽ tiếp tục bay về phía trước. Khi tổng thời gian lưu lại của kiếm khí đạt giới hạn tối đa, kiếm khí sẽ lao xuyên qua các mục tiêu phía trước với tốc độ cao, gây sát thương lên những kẻ địch trên đường bay.
+• {Thừa Ảnh Phá Cảnh}: Trong thời gian tụ lực, lần lượt tiêu hao thời gian hồi chiêu của kỹ năng ở ô thứ {4} và ô thứ {5} trên thanh kỹ năng (không thể tiêu hao kỹ năng đang trong thời gian hồi chiêu), qua đó cường hóa sát thương kiếm khí.
+• {Võ Học Thừa Ảnh}: Sau khi thi triển, có thể kích hoạt kỹ năng {Thừa Ảnh Truy Kích} của vũ khí đang trang bị.`,
+  detail: `• Sát thương lưu lại tối thiểu: {4709} sát thương Ngoại Công.
+• Sát thương lưu lại tối đa: {32957} sát thương Ngoại Công.
+• Thời gian lưu lại tối đa: {3,6 giây}.
+• Sát thương xuyên phá trên đường bay: {10089} sát thương Ngoại Công.
+• Thời gian hồi chiêu tối đa có thể tiêu hao: {40 giây}.
+• Mỗi giây hồi chiêu bị tiêu hao giúp tăng {25%} sát thương.
+• Giảm sát thương trong thời gian thi triển: {40%}.
+• Khi nhiều người chơi cùng đánh trúng mục tiêu người chơi, sát thương sẽ giảm mạnh.
+• Sát thương gây ra cho các mục tiêu khác ngoài mục tiêu chính giảm còn {30%}.
+• Hồi chiêu: {18 giây}.`,
+  upgrade: ``,
+  imageUrl: '/images/ky-nang-bach-gia/Lãm Nguyệt Như Câu.png',
+},
+{
   name: 'Bất Công · Kiếm',
   nameZh: '不攻·剑',
   category: 'Kỹ năng',

@@ -2,6 +2,29 @@ import { GameItem } from '../types';
 
 export const tuyetKyData: GameItem[] = [
 {
+  name: 'Chiếu Hoa Lộng Ảnh',
+  nameZh: '照花弄影',
+  category: 'Tuyệt kỹ',
+  monPhai: 'Giang Hồ',
+  itemType: 'PVE - PVP',
+  stats: ['Thông Dụng', 'Thừa Ảnh Ô', 'Cường Hóa'],
+  tags: ['Thông Dụng', 'Thừa Ảnh Ô', 'Cường Hóa'],
+  details: `Mở ô, trong thời gian thi triển nhận {Bá Thể} và {giảm sát thương}. Dẫn thanh khí khiến ô lơ lửng múa tại vị trí chỉ định, cuốn lên vô số cánh hoa bay khắp trời, liên tục gây sát thương lên kẻ địch. Khi kết thúc, hoa nở tung, gây lượng lớn sát thương.
+• {Thừa Ảnh Phá Cảnh}: Sau khi hoàn thành Phá Cảnh, vô số cánh hoa sẽ theo bóng ô trút xuống, cùng lúc tiêu diệt nhiều kẻ địch.
+• {Võ Học Thừa Ảnh}: Sau khi thi triển, có thể kích hoạt kỹ năng {Thừa Ảnh Truy Kích} của vũ khí đang trang bị.`,
+  detail: `• Sát thương giai đoạn đầu: {74216} sát thương Ngoại Công.
+• Sát thương kết thúc: {37108} sát thương Ngoại Công.
+• Sát thương gây ra cho quái tăng lên {375%}.
+• Khi nhiều người chơi cùng đánh trúng mục tiêu người chơi, sát thương sẽ giảm mạnh.
+• Giảm sát thương trong thời gian thi triển.`,
+  upgrade: `• Cấp 1: Tăng sát thương khoảng {4%–7%} dựa trên {Lực Lượng} / {Khí Hải}.
+• Cấp 2: Trong thời gian thi triển kỹ năng, tốc độ di chuyển tăng {40%}.
+• Cấp 3: Sau khi thi triển kỹ năng, tăng {80} điểm {Hội Tâm} và {2%} {Khắc Chế Thủ Lĩnh}, duy trì {30 giây}.
+• Cấp 4: Trong thời gian thi triển kỹ năng, hiệu quả giảm sát thương tăng lên {35%}.
+• Cấp 5: Sát thương kết thúc tăng {20%}.`,
+  imageUrl: '/images/tuyet-ky/chiếu hoa lộng ảnh.png',
+},
+{
   name: 'Thanh Kiếm Minh Hoàng · Tài',
   nameZh: '清剑鸣篁·裁',
   category: 'Tuyệt kỹ',

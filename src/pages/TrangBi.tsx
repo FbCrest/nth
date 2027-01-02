@@ -17,8 +17,26 @@ const SLOTS = [
   'Vũ khí',
 ];
 
+const LOAI_ORDER = ['PVE', 'PVP', 'Hỗ Trợ', 'Phòng Ngự'];
+
+function parseLoais(loai?: string | null): string[] {
+  if (!loai) return [];
+  const parts = loai
+    .split(/[,/·|+]+/)
+    .map(s => s.trim())
+    .filter(Boolean);
+  return Array.from(new Set(parts)).sort((a, b) => {
+    const ia = LOAI_ORDER.indexOf(a);
+    const ib = LOAI_ORDER.indexOf(b);
+    if (ia === -1 && ib === -1) return a.localeCompare(b, 'vi');
+    if (ia === -1) return 1;
+    if (ib === -1) return -1;
+    return ia - ib;
+  });
+}
+
 const loaiAccent = (loai?: string | null) => {
-  const t = (loai ?? '').trim();
+  const t = parseLoais(loai)[0] ?? (loai ?? '').trim();
   if (t === 'PVP') {
     return {
       color: '#dc2626',
@@ -46,6 +64,15 @@ const loaiAccent = (loai?: string | null) => {
       glow: 'rgba(59,130,246,0.2)',
     };
   }
+  if (t === 'Phòng Ngự') {
+    return {
+      color: '#b45309',
+      bg: 'rgba(217,119,6,0.12)',
+      hoverBg: 'rgba(217,119,6,0.05)',
+      border: 'rgba(217,119,6,0.38)',
+      glow: 'rgba(217,119,6,0.2)',
+    };
+  }
   return {
     color: 'var(--text-2)',
     bg: 'var(--bg-sunken)',
@@ -56,26 +83,34 @@ const loaiAccent = (loai?: string | null) => {
 };
 
 function LoaiPill({ loai, size = 'sm' }: { loai?: string | null; size?: 'sm' | 'md' }) {
-  if (!loai) return null;
-  const acc = loaiAccent(loai);
+  const list = parseLoais(loai);
+  if (list.length === 0) return null;
   return (
-    <span
-      className={
-        size === 'sm'
-          ? 'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap shrink-0'
-          : 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap shrink-0'
-      }
-      style={{
-        backgroundColor: acc.bg,
-        color: acc.color,
-        border: `1px solid ${acc.border}`,
-      }}
-    >
-      <span
-        className="w-1.5 h-1.5 rounded-full shrink-0"
-        style={{ backgroundColor: acc.color }}
-      />
-      {loai}
+    <span className="inline-flex flex-wrap items-center gap-1 shrink-0">
+      {list.map(item => {
+        const acc = loaiAccent(item);
+        return (
+          <span
+            key={item}
+            className={
+              size === 'sm'
+                ? 'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap shrink-0'
+                : 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap shrink-0'
+            }
+            style={{
+              backgroundColor: acc.bg,
+              color: acc.color,
+              border: `1px solid ${acc.border}`,
+            }}
+          >
+            <span
+              className="w-1.5 h-1.5 rounded-full shrink-0"
+              style={{ backgroundColor: acc.color }}
+            />
+            {item}
+          </span>
+        );
+      })}
     </span>
   );
 }
@@ -149,11 +184,16 @@ export default function TrangBiPage() {
   const [search, setSearch] = useState('');
   const [filterLoai, setFilterLoai] = useState('Tất Cả');
   const [filterCap, setFilterCap] = useState('Tất Cả');
+  const [filterName, setFilterName] = useState('Tất Cả');
   const [capOpen, setCapOpen] = useState(false);
+  const [nameOpen, setNameOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [hoveredId, setHoveredId] = useState<string | number | null>(null);
   const [compareItems, setCompareItems] = useState<TrangBi[]>([]);
   const [compareOpen, setCompareOpen] = useState(false);
   const capRef = useRef<HTMLDivElement>(null);
+  const nameRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     async function load() {
@@ -167,19 +207,53 @@ export default function TrangBiPage() {
     load();
   }, []);
 
-  const loais = useMemo(
-    () => [
-      'Tất Cả',
-      ...(Array.from(new Set(items.map(i => i.loai).filter(Boolean))) as string[]),
-    ],
-    [items]
-  );
+  const loais = useMemo(() => {
+    const unique = Array.from(
+      new Set(items.flatMap(i => parseLoais(i.loai)))
+    ).sort((a, b) => {
+      const ia = LOAI_ORDER.indexOf(a);
+      const ib = LOAI_ORDER.indexOf(b);
+      if (ia === -1 && ib === -1) return a.localeCompare(b, 'vi');
+      if (ia === -1) return 1;
+      if (ib === -1) return -1;
+      return ia - ib;
+    });
+    return ['Tất Cả', ...unique];
+  }, [items]);
 
   const caps = useMemo(() => {
     const list = Array.from(
       new Set(items.map(i => i.cap).filter(Boolean) as string[])
     ).sort((a, b) => (parseInt(b, 10) || 0) - (parseInt(a, 10) || 0));
     return ['Tất Cả', ...list];
+  }, [items]);
+
+  const searchSuggestions = useMemo(() => {
+    const s = search.trim().toLowerCase();
+    return [...items]
+      .filter(item => {
+        if (!s) return true;
+        return (
+          item.ten.toLowerCase().includes(s) ||
+          (item.ten_zh ?? '').toLowerCase().includes(s) ||
+          (item.slot ?? '').toLowerCase().includes(s) ||
+          (item.chi_tiet ?? '').toLowerCase().includes(s)
+        );
+      })
+      .sort((a, b) => a.ten.localeCompare(b.ten, 'vi'));
+  }, [items, search]);
+
+  const groupedByName = useMemo(() => {
+    const grouped: Record<string, TrangBi[]> = {};
+    [...items]
+      .sort((a, b) => a.ten.localeCompare(b.ten, 'vi'))
+      .forEach(item => {
+        const letter = (item.ten.trim()[0] || '#').toUpperCase();
+        (grouped[letter] ??= []).push(item);
+      });
+    return Object.keys(grouped)
+      .sort((a, b) => a.localeCompare(b, 'vi'))
+      .map(letter => ({ letter, list: grouped[letter] }));
   }, [items]);
 
   const filtered = useMemo(
@@ -194,22 +268,25 @@ export default function TrangBiPage() {
             (item.chi_tiet ?? '').toLowerCase().includes(s) ||
             (item.mo_ta ?? '').toLowerCase().includes(s);
           const matchSlot = activeSlot === 'Tất cả' || item.slot === activeSlot;
-          const matchLoai = filterLoai === 'Tất Cả' || item.loai === filterLoai;
+          const matchLoai =
+            filterLoai === 'Tất Cả' || parseLoais(item.loai).includes(filterLoai);
           const matchCap = filterCap === 'Tất Cả' || item.cap === filterCap;
-          return matchSearch && matchSlot && matchLoai && matchCap;
+          const matchName = filterName === 'Tất Cả' || item.ten === filterName;
+          return matchSearch && matchSlot && matchLoai && matchCap && matchName;
         })
         .sort((a, b) => {
           const ca = parseInt(a.cap ?? '0', 10) || 0;
           const cb = parseInt(b.cap ?? '0', 10) || 0;
           return cb - ca;
         }),
-    [items, search, activeSlot, filterLoai, filterCap]
+    [items, search, activeSlot, filterLoai, filterCap, filterName]
   );
 
   const hasFilter =
     search.trim().length > 0 ||
     filterLoai !== 'Tất Cả' ||
-    filterCap !== 'Tất Cả';
+    filterCap !== 'Tất Cả' ||
+    filterName !== 'Tất Cả';
 
   const toggleCompare = (item: TrangBi) => {
     setCompareItems(prev => {
@@ -221,14 +298,25 @@ export default function TrangBiPage() {
   };
 
   useEffect(() => {
-    if (!capOpen) return;
+    if (!capOpen && !nameOpen && !searchOpen) return;
     const h = (e: MouseEvent) => {
-      if (capRef.current && !capRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (capOpen && capRef.current && !capRef.current.contains(target)) {
         setCapOpen(false);
+      }
+      if (nameOpen && nameRef.current && !nameRef.current.contains(target)) {
+        setNameOpen(false);
+      }
+      if (searchOpen && searchRef.current && !searchRef.current.contains(target)) {
+        setSearchOpen(false);
       }
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setCapOpen(false);
+      if (e.key === 'Escape') {
+        setCapOpen(false);
+        setNameOpen(false);
+        setSearchOpen(false);
+      }
     };
     document.addEventListener('mousedown', h);
     document.addEventListener('keydown', onKey);
@@ -236,7 +324,7 @@ export default function TrangBiPage() {
       document.removeEventListener('mousedown', h);
       document.removeEventListener('keydown', onKey);
     };
-  }, [capOpen]);
+  }, [capOpen, nameOpen, searchOpen]);
 
   useEffect(() => {
     if (!selected && !compareOpen) return;
@@ -264,7 +352,7 @@ export default function TrangBiPage() {
       >
         {/* Hàng 1: Tìm kiếm · Loại · Cấp · Xóa lọc · Đếm kết quả */}
         <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative flex-1 min-w-[200px] sm:max-w-[280px]">
+          <div ref={searchRef} className="relative z-30 flex-1 min-w-[200px] sm:max-w-[280px]">
             <Search
               size={15}
               className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
@@ -274,21 +362,18 @@ export default function TrangBiPage() {
               type="text"
               placeholder="Tìm tên trang bị, chỉ số..."
               value={search}
-              onChange={e => setSearch(e.target.value)}
+              onChange={e => {
+                setSearch(e.target.value);
+                setSearchOpen(true);
+              }}
               className="w-full pl-10 pr-9 py-2 rounded-xl text-sm outline-none border transition-all"
               style={{
                 backgroundColor: 'var(--bg-sunken)',
-                borderColor: 'var(--border)',
+                borderColor: searchOpen ? '#dc2626' : 'var(--border)',
                 color: 'var(--text-1)',
+                boxShadow: searchOpen ? '0 0 0 3px rgba(220,38,38,0.12)' : 'none',
               }}
-              onFocus={e => {
-                e.currentTarget.style.borderColor = '#dc2626';
-                e.currentTarget.style.boxShadow = '0 0 0 3px rgba(220,38,38,0.12)';
-              }}
-              onBlur={e => {
-                e.currentTarget.style.borderColor = 'var(--border)';
-                e.currentTarget.style.boxShadow = 'none';
-              }}
+              onFocus={() => setSearchOpen(true)}
             />
             {search && (
               <button
@@ -301,6 +386,71 @@ export default function TrangBiPage() {
                 <X size={14} />
               </button>
             )}
+
+            <AnimatePresence>
+              {searchOpen && (
+                <div className="absolute left-1/2 -translate-x-1/2 mt-1.5 z-50">
+                  <motion.div
+                    initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                    transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+                    className="w-max min-w-[260px] max-w-[min(360px,88vw)] rounded-2xl border p-1.5 shadow-2xl"
+                    style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-strong)' }}
+                  >
+                    <div className="max-h-72 overflow-y-auto custom-scrollbar space-y-0.5 pr-0.5">
+                      {searchSuggestions.length > 0 ? (
+                        searchSuggestions.map(opt => {
+                          const isSel = search.trim().toLowerCase() === opt.ten.trim().toLowerCase();
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                setSearch(opt.ten);
+                                setSearchOpen(false);
+                              }}
+                              className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-left transition-colors cursor-pointer whitespace-nowrap"
+                              style={{
+                                backgroundColor: isSel ? 'rgba(220,38,38,0.1)' : 'transparent',
+                                color: isSel ? '#dc2626' : 'var(--text-1)',
+                              }}
+                              onMouseEnter={e => {
+                                if (!isSel) e.currentTarget.style.backgroundColor = 'var(--bg-hover)';
+                              }}
+                              onMouseLeave={e => {
+                                if (!isSel) e.currentTarget.style.backgroundColor = 'transparent';
+                              }}
+                            >
+                              <div className="w-8 h-8 rounded-lg shrink-0 flex items-center justify-center overflow-hidden" style={{ backgroundColor: 'var(--bg-sunken)' }}>
+                                {opt.image_url ? (
+                                  <img src={opt.image_url} alt={opt.ten} className="w-full h-full object-cover" />
+                                ) : (
+                                  <span className="text-base opacity-35">🛡️</span>
+                                )}
+                              </div>
+                              <div className="flex-1 min-w-0 pr-1">
+                                <div className="text-xs font-bold whitespace-nowrap">{opt.ten}</div>
+                                {opt.ten_zh && (
+                                  <div className="text-[10.5px] font-chinese whitespace-nowrap" style={{ color: isSel ? '#dc2626' : 'var(--text-3)' }}>
+                                    {opt.ten_zh}
+                                  </div>
+                                )}
+                              </div>
+                              {isSel && <Check size={14} strokeWidth={2.5} className="shrink-0" />}
+                            </button>
+                          );
+                        })
+                      ) : (
+                        <div className="py-4 px-3 text-center text-xs whitespace-nowrap" style={{ color: 'var(--text-3)' }}>
+                          Không tìm thấy trang bị phù hợp
+                        </div>
+                      )}
+                    </div>
+                  </motion.div>
+                </div>
+              )}
+            </AnimatePresence>
           </div>
 
           {/* Segmented pill: Loại */}
@@ -432,6 +582,143 @@ export default function TrangBiPage() {
             </div>
           )}
 
+          {/* Dropdown: Tên trang bị */}
+          {items.length > 0 && (
+            <div ref={nameRef} className="relative z-20">
+              <button
+                type="button"
+                onClick={() => setNameOpen(v => !v)}
+                aria-haspopup="listbox"
+                aria-expanded={nameOpen}
+                className="inline-flex items-center justify-between gap-2 min-w-[160px] px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer transition-all"
+                style={
+                  filterName !== 'Tất Cả'
+                    ? {
+                        backgroundColor: 'rgba(220,38,38,0.1)',
+                        borderColor: 'rgba(220,38,38,0.4)',
+                        color: '#dc2626',
+                      }
+                    : {
+                        backgroundColor: 'var(--bg-sunken)',
+                        borderColor: nameOpen ? 'rgba(220,38,38,0.45)' : 'var(--border)',
+                        color: 'var(--text-1)',
+                      }
+                }
+              >
+                <span className="truncate max-w-[180px]">
+                  {filterName === 'Tất Cả' ? 'Tên trang bị' : filterName}
+                </span>
+                <motion.span
+                  animate={{ rotate: nameOpen ? 180 : 0 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 28 }}
+                  className="shrink-0 flex opacity-65"
+                >
+                  <ChevronDown size={14} />
+                </motion.span>
+              </button>
+
+              <AnimatePresence>
+                {nameOpen && (
+                  <div className="absolute left-1/2 -translate-x-1/2 mt-2 z-50">
+                    <motion.div
+                      role="listbox"
+                      initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                      transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                      className="w-max min-w-[230px] max-w-[min(360px,88vw)] rounded-2xl border p-1.5 shadow-2xl"
+                      style={{
+                        backgroundColor: 'var(--bg-card)',
+                        borderColor: 'var(--border-strong)',
+                      }}
+                    >
+                      <div className="max-h-72 overflow-y-auto custom-scrollbar pr-0.5">
+                        <button
+                          type="button"
+                          role="option"
+                          aria-selected={filterName === 'Tất Cả'}
+                          onClick={() => {
+                            setFilterName('Tất Cả');
+                            setNameOpen(false);
+                          }}
+                          className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors whitespace-nowrap"
+                          style={{
+                            backgroundColor: filterName === 'Tất Cả' ? 'rgba(220,38,38,0.1)' : 'transparent',
+                            color: filterName === 'Tất Cả' ? '#dc2626' : 'var(--text-1)',
+                          }}
+                          onMouseEnter={e => {
+                            if (filterName !== 'Tất Cả') e.currentTarget.style.backgroundColor = 'var(--bg-hover)';
+                          }}
+                          onMouseLeave={e => {
+                            if (filterName !== 'Tất Cả') e.currentTarget.style.backgroundColor = 'transparent';
+                          }}
+                        >
+                          <span>Tất Cả</span>
+                          {filterName === 'Tất Cả' && <Check size={13} strokeWidth={2.5} className="shrink-0" />}
+                        </button>
+
+                        {groupedByName.map(({ letter, list }) => (
+                          <div key={letter}>
+                            <div className="my-1 mx-1.5 h-px" style={{ backgroundColor: 'var(--border)' }} />
+                            <div
+                              className="px-2.5 pt-1.5 pb-1 text-[10.5px] font-black uppercase tracking-wider"
+                              style={{ color: '#2563eb' }}
+                            >
+                              {letter}
+                            </div>
+                            <div className="space-y-0.5">
+                              {list.map(opt => {
+                                const isSel = filterName === opt.ten;
+                                return (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    role="option"
+                                    aria-selected={isSel}
+                                    onClick={() => {
+                                      setFilterName(opt.ten);
+                                      setNameOpen(false);
+                                    }}
+                                    className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-left transition-colors cursor-pointer whitespace-nowrap"
+                                    style={{
+                                      backgroundColor: isSel ? 'rgba(220,38,38,0.1)' : 'transparent',
+                                      color: isSel ? '#dc2626' : 'var(--text-1)',
+                                    }}
+                                    onMouseEnter={e => {
+                                      if (!isSel) e.currentTarget.style.backgroundColor = 'var(--bg-hover)';
+                                    }}
+                                    onMouseLeave={e => {
+                                      if (!isSel) e.currentTarget.style.backgroundColor = 'transparent';
+                                    }}
+                                  >
+                                    <div className="w-8 h-8 rounded-lg shrink-0 flex items-center justify-center overflow-hidden" style={{ backgroundColor: 'var(--bg-sunken)' }}>
+                                      {opt.image_url ? (
+                                        <img src={opt.image_url} alt={opt.ten} className="w-full h-full object-cover" />
+                                      ) : (
+                                        <span className="text-base opacity-35">🛡️</span>
+                                      )}
+                                    </div>
+                                    <div className="flex-1 min-w-0 pr-1">
+                                      <div className="text-xs font-bold whitespace-nowrap">{opt.ten}</div>
+                                      <div className="text-[10.5px] whitespace-nowrap" style={{ color: isSel ? '#dc2626' : 'var(--text-3)' }}>
+                                        {[opt.slot, opt.cap ? `Cấp ${opt.cap}` : null].filter(Boolean).join(' · ')}
+                                      </div>
+                                    </div>
+                                    {isSel && <Check size={14} strokeWidth={2.5} className="shrink-0" />}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </motion.div>
+                  </div>
+                )}
+              </AnimatePresence>
+            </div>
+          )}
+
           <AnimatePresence>
             {hasFilter && (
               <motion.button
@@ -444,6 +731,7 @@ export default function TrangBiPage() {
                   setSearch('');
                   setFilterLoai('Tất Cả');
                   setFilterCap('Tất Cả');
+                  setFilterName('Tất Cả');
                 }}
                 className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl cursor-pointer border transition-colors"
                 style={{
@@ -531,23 +819,19 @@ export default function TrangBiPage() {
 
       {/* Grid */}
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-4">
-          {Array.from({ length: 12 }).map((_, i) => (
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-3">
+          {Array.from({ length: 14 }).map((_, i) => (
             <div
               key={i}
-              className="rounded-2xl border p-4 h-[290px] animate-pulse"
+              className="rounded-2xl border p-3 h-[230px] animate-pulse"
               style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
             >
               <div
-                className="w-[104px] h-[104px] mx-auto rounded-xl mb-3"
+                className="w-[92px] h-[92px] mx-auto rounded-xl mb-2.5"
                 style={{ backgroundColor: 'var(--bg-sunken)' }}
               />
               <div
-                className="h-4 w-3/4 mx-auto rounded mb-2"
-                style={{ backgroundColor: 'var(--bg-sunken)' }}
-              />
-              <div
-                className="h-3 w-1/2 mx-auto rounded mb-4"
+                className="h-4 w-3/4 mx-auto rounded mb-3"
                 style={{ backgroundColor: 'var(--bg-sunken)' }}
               />
               <div className="space-y-2">
@@ -576,7 +860,7 @@ export default function TrangBiPage() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.18 }}
-            className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-4"
+            className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-3"
           >
             {filtered.map(item => {
               const acc = loaiAccent(item.loai);
@@ -603,7 +887,7 @@ export default function TrangBiPage() {
                       ? 'Ctrl + Click để bỏ chọn so sánh'
                       : 'Ctrl + Click để chọn so sánh'
                   }
-                  className="group rounded-2xl border p-4 flex flex-col cursor-pointer transition-all duration-200 select-none"
+                  className="group rounded-2xl border p-3 flex flex-col cursor-pointer transition-all duration-200 select-none"
                   style={{
                     backgroundColor: isCompared
                       ? 'rgba(220,38,38,0.06)'
@@ -624,9 +908,9 @@ export default function TrangBiPage() {
                   }}
                 >
                   {/* Ảnh */}
-                  <div className="flex justify-center mb-3">
+                  <div className="flex justify-center mb-2.5">
                     <div
-                      className="w-[108px] h-[108px] rounded-xl overflow-hidden border transition-transform duration-300"
+                      className="w-[92px] h-[92px] rounded-xl overflow-hidden border transition-transform duration-300"
                       style={{
                         borderColor: isCompared ? '#dc2626' : 'var(--border)',
                         backgroundColor: 'var(--bg-sunken)',
@@ -650,10 +934,10 @@ export default function TrangBiPage() {
                   </div>
 
                   {/* Badges */}
-                  <div className="flex flex-wrap items-center justify-center gap-1.5 mb-2">
+                  <div className="flex flex-wrap items-center justify-center gap-1 mb-2">
                     {item.cap && (
                       <span
-                        className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold border"
+                        className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold border whitespace-nowrap shrink-0"
                         style={{
                           backgroundColor: 'var(--bg-sunken)',
                           borderColor: 'var(--border)',
@@ -665,24 +949,24 @@ export default function TrangBiPage() {
                       </span>
                     )}
                     <LoaiPill loai={item.loai} size="sm" />
+                    {item.slot && (
+                      <span
+                        className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold border whitespace-nowrap shrink-0"
+                        style={{
+                          backgroundColor: 'var(--bg-card)',
+                          borderColor: 'var(--border-strong)',
+                          color: 'var(--text-2)',
+                        }}
+                      >
+                        {item.slot}
+                      </span>
+                    )}
                   </div>
-
-                  {/* Tên trang bị */}
-                  <h3
-                    className="text-center text-[15px] leading-snug line-clamp-2 min-h-[2.4em] mb-2.5 flex items-center justify-center"
-                    style={{
-                      color: 'color-mix(in srgb, var(--text-1) 82%, var(--text-2))',
-                      fontFamily: 'var(--font-skill)',
-                      fontWeight: 100,
-                    }}
-                  >
-                    {item.ten}
-                  </h3>
 
                   {/* Chỉ số */}
                   {statLines.length > 0 && (
                     <ul
-                      className="pt-2.5 border-t space-y-1 text-[12.5px] leading-snug mt-auto"
+                      className="pt-2.5 border-t space-y-1 text-[12.5px] leading-snug"
                       style={{ borderColor: 'var(--border)' }}
                     >
                       {statLines.map((st, idx) => (

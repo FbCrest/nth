@@ -301,7 +301,8 @@ const QUICK_KEYWORDS: { label: string; match: (item: GameItem) => boolean }[] = 
     label: 'Chí Mạng',
     match: item => {
       const all = `${(item.stats ?? []).join(' ')} ${item.details ?? ''}`.toLowerCase();
-      return (all.includes('chí mạng') && !all.includes('kháng chí mạng')) || all.includes('hội tâm');
+      const withoutResist = all.replace(/kháng\s+chí\s+mạng/g, '');
+      return withoutResist.includes('chí mạng') || withoutResist.includes('hội tâm');
     },
   },
   {
@@ -465,13 +466,59 @@ function ScrollableContent({ children, label }: { children: React.ReactNode; lab
   );
 }
 
+const SKILL_VARIANT_GROUPS: Record<string, string[]> = {
+  // Kỹ Năng Giang Hồ
+  'Lãm Tước · Phản Kích': ['Phản Kích · Kiếm', 'Phản Kích · Song Đao', 'Phản Kích · Cung', 'Phản Kích · Ô'],
+  'Bất Công': ['Bất Công · Kiếm'],
+  'Minh Kiêu Chỉ': ['Minh Kiêu Chỉ · Cung'],
+  'Phi Quang Truy Vũ': ['Phi Quang Truy Vũ · Cung'],
+  // Tuyệt Kỹ
+  'Thanh Kiếm Minh Hoàng · Tài': ['Thanh Kiếm Minh Hoàng · Tế'],
+};
+
+const SKILL_CHILD_TO_PARENT: Record<string, string> = Object.entries(SKILL_VARIANT_GROUPS).reduce(
+  (acc, [parent, children]) => {
+    children.forEach(c => { acc[c] = parent; });
+    return acc;
+  },
+  {} as Record<string, string>
+);
+
+function SmoothHeightBox({ children, className = '' }: { children: React.ReactNode; className?: string }) {
+  const innerRef = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number | 'auto'>('auto');
+
+  useEffect(() => {
+    const el = innerRef.current;
+    if (!el) return;
+    const update = () => {
+      const next = Math.ceil(el.scrollHeight);
+      if (next > 0) setHeight(next);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  return (
+    <motion.div
+      animate={{ height }}
+      transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+      style={{ flex: '0 1 auto' }}
+      className="overflow-y-auto overflow-x-auto custom-scrollbar min-h-0"
+    >
+      <div ref={innerRef} className={className}>{children}</div>
+    </motion.div>
+  );
+}
+
 export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = false, selectedItem: externalSelectedItem, setSelectedItem: externalSetSelectedItem }: DataGridProps) {
   const [internalSelectedItem, setInternalSelectedItem] = useState<GameItem | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [activeFilters, setActiveFilters] = useState({ name: 'Tất Cả', element: 'Tất Cả', type: 'Tất Cả', stat: 'Tất Cả' });
+  const [activeFilters, setActiveFilters] = useState({ name: 'Tất Cả', element: 'Tất Cả', type: 'Tất Cả', stat: 'Tất Cả', effect: 'Tất Cả' });
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [activeModalTab, setActiveModalTab] = useState<'detail' | 'stats' | 'upgrade'>('detail');
-  const [quickKeyword, setQuickKeyword] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'table' | 'grid'>(() => {
     try {
       const saved = localStorage.getItem('nth_noicong_view_mode');
@@ -483,7 +530,104 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
   const [hoveredKey, setHoveredKey] = useState<string | null>(null);
   const [compareItems, setCompareItems] = useState<GameItem[]>([]);
   const [compareOpen, setCompareOpen] = useState(false);
+  const [compareTab, setCompareTab] = useState<'content' | 'detail' | 'upgrade'>('content');
+  const [compareSearch, setCompareSearch] = useState('');
+  const [comparePickerOpen, setComparePickerOpen] = useState<'search' | 'dropdown' | null>(null);
+  const [mainSearchOpen, setMainSearchOpen] = useState(false);
+  const [expandedParents, setExpandedParents] = useState<Record<string, boolean>>({});
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const comparePickerRef = useRef<HTMLDivElement>(null);
+  const mainSearchRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!mainSearchOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (mainSearchRef.current && !mainSearchRef.current.contains(e.target as Node)) {
+        setMainSearchOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMainSearchOpen(false);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [mainSearchOpen]);
+
+  const mainSearchSuggestions = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    return [...items]
+      .filter(it => {
+        if (!q) return true;
+        return (
+          it.name.toLowerCase().includes(q) ||
+          (it.nameZh ?? '').toLowerCase().includes(q) ||
+          (it.monPhai ?? '').toLowerCase().includes(q) ||
+          (it.element ?? '').toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  }, [items, searchTerm]);
+
+  const groupedAllItems = useMemo(() => {
+    const grouped: Record<string, GameItem[]> = {};
+    [...items]
+      .sort((a, b) => a.name.localeCompare(b.name, 'vi'))
+      .forEach(opt => {
+        const letter = (opt.name.trim()[0] || '#').toUpperCase();
+        (grouped[letter] ??= []).push(opt);
+      });
+    return Object.keys(grouped)
+      .sort((a, b) => a.localeCompare(b, 'vi'))
+      .map(letter => ({ letter, list: grouped[letter] }));
+  }, [items]);
+
+  useEffect(() => {
+    if (!compareOpen) {
+      setCompareSearch('');
+      setComparePickerOpen(null);
+    }
+  }, [compareOpen]);
+
+  useEffect(() => {
+    if (!comparePickerOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (comparePickerRef.current && !comparePickerRef.current.contains(e.target as Node)) {
+        setComparePickerOpen(null);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setComparePickerOpen(null);
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [comparePickerOpen]);
+
+  const compareCandidateItems = useMemo(() => {
+    const q = compareSearch.trim().toLowerCase();
+    return [...items]
+      .filter(it => {
+        if (!q) return true;
+        return (
+          it.name.toLowerCase().includes(q) ||
+          (it.nameZh ?? '').toLowerCase().includes(q) ||
+          (it.monPhai ?? '').toLowerCase().includes(q) ||
+          (it.element ?? '').toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  }, [items, compareSearch]);
+
+  const toggleExpandParent = (name: string) => {
+    setExpandedParents(prev => ({ ...prev, [name]: !prev[name] }));
+  };
 
   useEffect(() => {
     try {
@@ -536,8 +680,33 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
   const getItemAccent = (item: GameItem) => (isNoiCongPage ? elAccent(item.element) : sectAccent(item.monPhai));
   const activeQuickKeywords = useMemo(() => {
     if (isNoiCongPage) return QUICK_KEYWORDS;
-    return SKILL_QUICK_KEYWORDS.filter(kw => items.some(it => kw.match(it)));
+    const tagSet = new Set<string>();
+    items.forEach(item => {
+      (item.tags ?? []).forEach(tag => {
+        if (tag && tag.trim()) tagSet.add(tag.trim());
+      });
+    });
+    return Array.from(tagSet)
+      .sort((a, b) => a.localeCompare(b, 'vi'))
+      .map(tag => ({
+        label: tag,
+        match: (item: GameItem) =>
+          [...(item.tags ?? []), ...(item.stats ?? [])].some(
+            v => v.trim().toLowerCase() === tag.toLowerCase()
+          ),
+      }));
   }, [isNoiCongPage, items]);
+  const quickKeywordOptions = useMemo<Record<string, string[]>>(() => {
+    const grouped: Record<string, string[]> = {};
+    activeQuickKeywords
+      .map(kw => kw.label)
+      .sort((a, b) => a.localeCompare(b, 'vi'))
+      .forEach(label => {
+        const letter = label[0]?.toUpperCase() || '#';
+        (grouped[letter] ??= []).push(label);
+      });
+    return grouped;
+  }, [activeQuickKeywords]);
   const segmentedTypes = useMemo(() => {
     if (isNoiCongPage) return ['Tất Cả', 'Hiếm', 'Thường'];
     if (isTuyetKy) return ['Tất Cả', 'PVP', 'PVE - PVP', 'Hỗ Trợ'];
@@ -549,8 +718,7 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
   useEffect(() => {
     setCompareItems([]);
     setCompareOpen(false);
-    setQuickKeyword(null);
-    setActiveFilters({ name: 'Tất Cả', element: 'Tất Cả', type: 'Tất Cả', stat: 'Tất Cả' });
+    setActiveFilters({ name: 'Tất Cả', element: 'Tất Cả', type: 'Tất Cả', stat: 'Tất Cả', effect: 'Tất Cả' });
     setSearchTerm('');
   }, [title]);
 
@@ -672,8 +840,25 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
       (isGiangHoPage && (activeFilters.type === 'PVP' || activeFilters.type === 'PVE')
         ? (item.itemType ?? '').includes(activeFilters.type)
         : false);
-    const activeKw = quickKeyword ? activeQuickKeywords.find(k => k.label === quickKeyword) : null;
-    const matchKeyword = !activeKw || activeKw.match(item);
+    const effect = activeFilters.effect;
+    let matchKeyword = true;
+    if (effect !== 'Tất Cả') {
+      const activeKw = activeQuickKeywords.find(k => k.label === effect);
+      if (isNoiCongPage) {
+        if (activeKw) {
+          matchKeyword = activeKw.match(item);
+        } else {
+          matchKeyword = [
+            ...(item.stats ?? []),
+            ...(item.tags ?? []),
+          ].some(value => value.toLowerCase() === effect.toLowerCase());
+        }
+      } else {
+        matchKeyword = [...(item.tags ?? []), ...(item.stats ?? [])].some(
+          value => value.trim().toLowerCase() === effect.toLowerCase()
+        );
+      }
+    }
     return (
       matchSearch &&
       (activeFilters.name === 'Tất Cả' || item.name === activeFilters.name) &&
@@ -682,7 +867,31 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
       (activeFilters.stat === 'Tất Cả' || item.stats?.includes(activeFilters.stat)) &&
       matchKeyword
     );
-  }), [items, searchTerm, activeFilters, isNoiCongPage, isGiangHoPage, quickKeyword, activeQuickKeywords]);
+  }), [items, searchTerm, activeFilters, isNoiCongPage, isGiangHoPage, activeQuickKeywords]);
+
+  const groupedDisplayRows = useMemo(() => {
+    if (!isGiangHoPage && !isTuyetKy) {
+      return filteredItems.map(item => ({ item, variants: [] as GameItem[], isVariant: false }));
+    }
+    const filteredNameSet = new Set(filteredItems.map(i => i.name));
+    const filteredByName = new Map(filteredItems.map(i => [i.name, i]));
+    const rows: { item: GameItem; variants: GameItem[]; isVariant: boolean }[] = [];
+
+    filteredItems.forEach(item => {
+      const parentName = SKILL_CHILD_TO_PARENT[item.name];
+      if (parentName && filteredNameSet.has(parentName)) {
+        // Sẽ được hiển thị dưới dòng cha
+        return;
+      }
+      const childNames = SKILL_VARIANT_GROUPS[item.name];
+      const variants = childNames
+        ? childNames.map(name => filteredByName.get(name)).filter((v): v is GameItem => !!v)
+        : [];
+      rows.push({ item, variants, isVariant: false });
+    });
+
+    return rows;
+  }, [filteredItems, isGiangHoPage, isTuyetKy]);
 
   const uniqueValues = useMemo(() => {
     const grp = (list: string[]) => {
@@ -698,7 +907,7 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
     };
   }, [items, isNoiCongPage]);
 
-  const hasFilters = Object.values(activeFilters).some(v => v !== 'Tất Cả') || quickKeyword !== null;
+  const hasFilters = Object.values(activeFilters).some(v => v !== 'Tất Cả');
 
   const renderDetails = (item: GameItem, _compact = false) => highlightText(item.details, item);
 
@@ -735,11 +944,17 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
     return { img: 100, name: Math.ceil(nameW), el: Math.ceil(elW), type: Math.ceil(typeW) };
   }, [filteredItems, isNoiCongPage, isEnhancedPage]);
 
-  const DropdownFilter = ({ label, value, options, onSelect, id }: {
-    label: string; value: string; options: Record<string, string[]> | null; onSelect: (v: string) => void; id: string;
+  const DropdownFilter = ({ label, value, options, onSelect, id, renderIcon }: {
+    label: string;
+    value: string;
+    options: Record<string, string[]> | null;
+    onSelect: (v: string) => void;
+    id: string;
+    renderIcon?: (opt: string) => React.ReactNode;
   }) => {
     const isOpen = openDropdown === id;
     const active = value !== 'Tất Cả';
+    const isModern = id === 'effect' || id === 'sect';
 
     // Tính width vừa đủ với text dài nhất trong options
     const dropdownWidth = useMemo(() => {
@@ -752,21 +967,30 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
       if (!ctx) return undefined;
       ctx.font = '14px NghichThuyHan, sans-serif';
       const textWidth = ctx.measureText(longest).width;
-      // + padding left/right (px-4 = 16px * 2) + scrollbar (8px) + buffer (8px)
-      return Math.ceil(textWidth) + 48;
-    }, [options]);
+      // + padding left/right (px-4 = 16px * 2) + optional icon + scrollbar (8px) + buffer (8px)
+      return Math.ceil(textWidth) + (renderIcon ? 74 : 48);
+    }, [options, renderIcon]);
     return (
       <div className="relative inline-block w-full sm:w-auto">
         <button
+          type="button"
           onClick={() => setOpenDropdown(isOpen ? null : id)}
-          className="inline-flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold border min-w-[148px] cursor-pointer transition-colors duration-150"
+          className={`inline-flex items-center justify-between gap-2.5 rounded-xl px-3 py-1.5 text-xs font-bold border cursor-pointer transition-all ${isModern ? 'min-w-[180px]' : 'min-w-[148px]'}`}
           style={{
-            backgroundColor: active ? 'rgba(245,158,11,0.1)' : 'var(--bg-card)',
-            borderColor: active ? 'rgba(245,158,11,0.4)' : 'var(--border)',
-            color: active ? '#b45309' : 'var(--text-2)',
+            backgroundColor: active
+              ? isModern ? 'rgba(220,38,38,0.1)' : 'rgba(245,158,11,0.1)'
+              : 'var(--bg-sunken)',
+            borderColor: active
+              ? isModern ? 'rgba(220,38,38,0.4)' : 'rgba(245,158,11,0.4)'
+              : isOpen ? 'rgba(220,38,38,0.45)' : 'var(--border)',
+            color: active ? isModern ? '#dc2626' : '#b45309' : 'var(--text-1)',
+            boxShadow: isOpen ? '0 0 0 3px rgba(220,38,38,0.1)' : 'none',
           }}
         >
-          <span className="truncate">{value === 'Tất Cả' ? label : value}</span>
+          <span className="flex items-center gap-2 min-w-0">
+            {active && renderIcon ? renderIcon(value) : null}
+            <span className="truncate">{value === 'Tất Cả' ? label : value}</span>
+          </span>
           <ChevronDown size={14} className={`opacity-50 shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
         </button>
 
@@ -783,17 +1007,22 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
               <div className="max-h-[360px] overflow-y-auto custom-scrollbar">
                 {/* Tất Cả */}
                 <button
+                  type="button"
                   onClick={() => { onSelect('Tất Cả'); setOpenDropdown(null); }}
                   className="w-full text-left px-4 py-3 text-sm font-medium cursor-pointer transition-colors border-b"
                   style={{
-                    backgroundColor: value === 'Tất Cả' ? 'rgba(245,158,11,0.1)' : 'transparent',
-                    color: value === 'Tất Cả' ? '#b45309' : 'var(--text-2)',
+                    backgroundColor: value === 'Tất Cả'
+                      ? isModern ? 'rgba(220,38,38,0.1)' : 'rgba(245,158,11,0.1)'
+                      : 'transparent',
+                    color: value === 'Tất Cả'
+                      ? isModern ? '#dc2626' : '#b45309'
+                      : 'var(--text-2)',
                     borderColor: 'var(--border)',
                   }}
                   onMouseEnter={e => {
                     if (value !== 'Tất Cả') {
-                      (e.currentTarget as HTMLElement).style.backgroundColor = 'rgba(245,158,11,0.06)';
-                      (e.currentTarget as HTMLElement).style.color = '#b45309';
+                      (e.currentTarget as HTMLElement).style.backgroundColor = isModern ? 'rgba(220,38,38,0.06)' : 'rgba(245,158,11,0.06)';
+                      (e.currentTarget as HTMLElement).style.color = isModern ? '#dc2626' : '#b45309';
                     }
                   }}
                   onMouseLeave={e => {
@@ -821,11 +1050,16 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
                       return (
                         <button
                           key={opt}
+                          type="button"
                           onClick={() => { onSelect(opt); setOpenDropdown(null); }}
-                          className="w-full text-left px-4 py-3 text-sm cursor-pointer transition-colors"
+                          className="w-full text-left px-4 py-3 text-sm cursor-pointer transition-colors flex items-center gap-2.5"
                           style={{
-                            backgroundColor: sel ? 'rgba(59,130,246,0.08)' : 'transparent',
-                            color: sel ? '#1d4ed8' : 'var(--text-2)',
+                            backgroundColor: sel
+                              ? isModern ? 'rgba(220,38,38,0.1)' : 'rgba(59,130,246,0.08)'
+                              : 'transparent',
+                            color: sel
+                              ? isModern ? '#dc2626' : '#1d4ed8'
+                              : 'var(--text-2)',
                             fontWeight: sel ? 600 : 400,
                             borderBottom: idx < arr.length - 1 ? '1px solid var(--border)' : 'none',
                           }}
@@ -836,11 +1070,16 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
                             }
                           }}
                           onMouseLeave={e => {
-                            (e.currentTarget as HTMLElement).style.backgroundColor = sel ? 'rgba(59,130,246,0.08)' : 'transparent';
-                            (e.currentTarget as HTMLElement).style.color = sel ? '#1d4ed8' : 'var(--text-2)';
+                            (e.currentTarget as HTMLElement).style.backgroundColor = sel
+                              ? isModern ? 'rgba(220,38,38,0.1)' : 'rgba(59,130,246,0.08)'
+                              : 'transparent';
+                            (e.currentTarget as HTMLElement).style.color = sel
+                              ? isModern ? '#dc2626' : '#1d4ed8'
+                              : 'var(--text-2)';
                           }}
                         >
-                          {opt}
+                          {renderIcon ? renderIcon(opt) : null}
+                          <span className="truncate">{opt}</span>
                         </button>
                       );
                     })}
@@ -900,23 +1139,19 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
         >
           {/* Hàng 1: Tìm kiếm · Loại · Đếm kết quả · Bảng/Thẻ */}
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative flex-1 min-w-[200px] sm:max-w-[280px]">
+            <div ref={mainSearchRef} className="relative z-30 flex-1 min-w-[200px] sm:max-w-[280px]">
               <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--text-3)' }} />
               <input
                 type="text"
                 placeholder="Tìm kiếm tên, hiệu ứng..."
                 value={searchTerm}
-                onChange={e => setSearchTerm(e.target.value)}
+                onChange={e => {
+                  setSearchTerm(e.target.value);
+                  setMainSearchOpen(true);
+                }}
                 className="w-full pl-10 pr-9 py-2 rounded-xl text-sm outline-none border transition-all"
-                style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)', color: 'var(--text-1)' }}
-                onFocus={e => {
-                  e.currentTarget.style.borderColor = '#dc2626';
-                  e.currentTarget.style.boxShadow = '0 0 0 3px rgba(220,38,38,0.12)';
-                }}
-                onBlur={e => {
-                  e.currentTarget.style.borderColor = 'var(--border)';
-                  e.currentTarget.style.boxShadow = 'none';
-                }}
+                style={{ backgroundColor: 'var(--bg-sunken)', borderColor: mainSearchOpen ? '#dc2626' : 'var(--border)', color: 'var(--text-1)', boxShadow: mainSearchOpen ? '0 0 0 3px rgba(220,38,38,0.12)' : 'none' }}
+                onFocus={() => setMainSearchOpen(true)}
               />
               {searchTerm && (
                 <button
@@ -929,6 +1164,71 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
                   <X size={14} />
                 </button>
               )}
+
+              <AnimatePresence>
+                {mainSearchOpen && (
+                  <div className="absolute left-1/2 -translate-x-1/2 mt-1.5 z-50">
+                    <motion.div
+                      initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                      transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+                      className="w-max min-w-[250px] max-w-[min(360px,88vw)] rounded-2xl border p-1.5 shadow-2xl"
+                      style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-strong)' }}
+                    >
+                      <div className="max-h-72 overflow-y-auto custom-scrollbar space-y-0.5 pr-0.5">
+                        {mainSearchSuggestions.length > 0 ? (
+                          mainSearchSuggestions.map(opt => {
+                            const isSel = searchTerm.trim().toLowerCase() === opt.name.trim().toLowerCase();
+                            return (
+                              <button
+                                key={getItemKey(opt)}
+                                type="button"
+                                onClick={() => {
+                                  setSearchTerm(opt.name);
+                                  setMainSearchOpen(false);
+                                }}
+                                className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-left transition-colors cursor-pointer whitespace-nowrap"
+                                style={{
+                                  backgroundColor: isSel ? 'rgba(220,38,38,0.1)' : 'transparent',
+                                  color: isSel ? '#dc2626' : 'var(--text-1)',
+                                }}
+                                onMouseEnter={e => {
+                                  if (!isSel) e.currentTarget.style.backgroundColor = 'var(--bg-hover)';
+                                }}
+                                onMouseLeave={e => {
+                                  if (!isSel) e.currentTarget.style.backgroundColor = 'transparent';
+                                }}
+                              >
+                                <div className="w-7 h-7 shrink-0 flex items-center justify-center overflow-hidden">
+                                  {opt.imageUrl ? (
+                                    <img src={opt.imageUrl} alt={opt.name} className="w-full h-full object-contain" />
+                                  ) : (
+                                    <span className="text-base">{opt.icon || '📜'}</span>
+                                  )}
+                                </div>
+                                <div className="flex-1 min-w-0 pr-1">
+                                  <div className="text-xs font-bold whitespace-nowrap">{opt.name}</div>
+                                  {opt.nameZh && (
+                                    <div className="text-[10.5px] font-chinese whitespace-nowrap" style={{ color: isSel ? '#dc2626' : 'var(--text-3)' }}>
+                                      {opt.nameZh}
+                                    </div>
+                                  )}
+                                </div>
+                                {isSel && <Check size={14} strokeWidth={2.5} className="shrink-0" />}
+                              </button>
+                            );
+                          })
+                        ) : (
+                          <div className="py-4 px-3 text-center text-xs whitespace-nowrap" style={{ color: 'var(--text-3)' }}>
+                            Không tìm thấy {itemSingularLabel} phù hợp
+                          </div>
+                        )}
+                      </div>
+                    </motion.div>
+                  </div>
+                )}
+              </AnimatePresence>
             </div>
 
             {/* Segmented pill: Loại (chỉ hiện khi trang có nhiều loại) */}
@@ -993,8 +1293,7 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
                   exit={{ opacity: 0, scale: 0.9 }}
                   transition={{ duration: 0.16 }}
                   onClick={() => {
-                    setActiveFilters({ name: 'Tất Cả', element: 'Tất Cả', type: 'Tất Cả', stat: 'Tất Cả' });
-                    setQuickKeyword(null);
+                    setActiveFilters({ name: 'Tất Cả', element: 'Tất Cả', type: 'Tất Cả', stat: 'Tất Cả', effect: 'Tất Cả' });
                     setSearchTerm('');
                   }}
                   className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl cursor-pointer transition-colors border"
@@ -1054,8 +1353,144 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
 
           <div className="h-px w-full" style={{ backgroundColor: 'var(--border)' }} />
 
-          {/* Hàng 2: Chip lọc theo Hệ (Nội công) hoặc Dropdown Môn Phái (Tuyệt Kỹ / Giang Hồ) bên trái, Hiệu ứng bên phải */}
-          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+          {/* Hàng 2: Dropdown Tên, Hệ/Môn Phái và Hiệu ứng */}
+          <div ref={dropdownRef} className="relative z-20 flex flex-wrap items-center justify-start gap-2.5">
+            {/* Dropmenu Tên (có ảnh + phân nhóm A/B/C giống modal so sánh) */}
+            <div className="relative flex items-center gap-2 shrink-0">
+              <span className="text-[10.5px] font-black uppercase tracking-wider" style={{ color: 'var(--text-3)' }}>
+                Tên
+              </span>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setOpenDropdown(prev => (prev === 'main-name' ? null : 'main-name'))}
+                  className="inline-flex items-center justify-between gap-2 min-w-[165px] px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition-all"
+                  style={
+                    activeFilters.name !== 'Tất Cả'
+                      ? {
+                          backgroundColor: 'rgba(220,38,38,0.08)',
+                          borderColor: 'rgba(220,38,38,0.45)',
+                          color: '#dc2626',
+                        }
+                      : {
+                          backgroundColor: 'var(--bg-sunken)',
+                          borderColor: openDropdown === 'main-name' ? 'rgba(220,38,38,0.45)' : 'var(--border)',
+                          color: 'var(--text-1)',
+                        }
+                  }
+                  aria-haspopup="listbox"
+                  aria-expanded={openDropdown === 'main-name'}
+                >
+                  <span className="truncate max-w-[180px]">{activeFilters.name}</span>
+                  <motion.span
+                    animate={{ rotate: openDropdown === 'main-name' ? 180 : 0 }}
+                    transition={{ duration: 0.18 }}
+                    className="inline-flex shrink-0 opacity-65"
+                  >
+                    <ChevronDown size={14} />
+                  </motion.span>
+                </button>
+
+                <AnimatePresence>
+                  {openDropdown === 'main-name' && (
+                    <div className="absolute left-1/2 -translate-x-1/2 mt-1.5 z-50">
+                      <motion.div
+                        role="listbox"
+                        initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                        transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+                        className="w-max min-w-full max-w-[min(350px,88vw)] rounded-2xl border p-1.5 shadow-2xl"
+                        style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-strong)' }}
+                      >
+                        <div className="max-h-72 overflow-y-auto custom-scrollbar pr-0.5">
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected={activeFilters.name === 'Tất Cả'}
+                            onClick={() => {
+                              setActiveFilters(p => ({ ...p, name: 'Tất Cả' }));
+                              setOpenDropdown(null);
+                            }}
+                            className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors whitespace-nowrap"
+                            style={{
+                              backgroundColor: activeFilters.name === 'Tất Cả' ? 'rgba(220,38,38,0.1)' : 'transparent',
+                              color: activeFilters.name === 'Tất Cả' ? '#dc2626' : 'var(--text-1)',
+                            }}
+                            onMouseEnter={e => {
+                              if (activeFilters.name !== 'Tất Cả') e.currentTarget.style.backgroundColor = 'var(--bg-hover)';
+                            }}
+                            onMouseLeave={e => {
+                              if (activeFilters.name !== 'Tất Cả') e.currentTarget.style.backgroundColor = 'transparent';
+                            }}
+                          >
+                            <span>Tất Cả</span>
+                            {activeFilters.name === 'Tất Cả' && <Check size={14} strokeWidth={2.5} className="shrink-0" />}
+                          </button>
+
+                          {groupedAllItems.map(({ letter, list }) => (
+                            <div key={letter}>
+                              <div className="my-1 mx-1.5 h-px" style={{ backgroundColor: 'var(--border)' }} />
+                              <div
+                                className="px-2.5 pt-1.5 pb-1 text-[10.5px] font-black uppercase tracking-wider"
+                                style={{ color: '#2563eb' }}
+                              >
+                                {letter}
+                              </div>
+                              <div className="space-y-0.5">
+                                {list.map(opt => {
+                                  const isSel = activeFilters.name === opt.name;
+                                  return (
+                                    <button
+                                      key={getItemKey(opt)}
+                                      type="button"
+                                      role="option"
+                                      aria-selected={isSel}
+                                      onClick={() => {
+                                        setActiveFilters(p => ({ ...p, name: opt.name }));
+                                        setOpenDropdown(null);
+                                      }}
+                                      className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-left transition-colors cursor-pointer whitespace-nowrap"
+                                      style={{
+                                        backgroundColor: isSel ? 'rgba(220,38,38,0.1)' : 'transparent',
+                                        color: isSel ? '#dc2626' : 'var(--text-1)',
+                                      }}
+                                      onMouseEnter={e => {
+                                        if (!isSel) e.currentTarget.style.backgroundColor = 'var(--bg-hover)';
+                                      }}
+                                      onMouseLeave={e => {
+                                        if (!isSel) e.currentTarget.style.backgroundColor = 'transparent';
+                                      }}
+                                    >
+                                      <div className="w-7 h-7 shrink-0 flex items-center justify-center overflow-hidden">
+                                        {opt.imageUrl ? (
+                                          <img src={opt.imageUrl} alt={opt.name} className="w-full h-full object-contain" />
+                                        ) : (
+                                          <span className="text-base">{opt.icon || '📜'}</span>
+                                        )}
+                                      </div>
+                                      <div className="flex-1 min-w-0 pr-1">
+                                        <div className="text-xs font-bold whitespace-nowrap">{opt.name}</div>
+                                        {(opt.monPhai || opt.element) && (
+                                          <div className="text-[10.5px] whitespace-nowrap" style={{ color: isSel ? '#dc2626' : 'var(--text-3)' }}>
+                                            {opt.monPhai || opt.element}
+                                          </div>
+                                        )}
+                                      </div>
+                                      {isSel && <Check size={14} strokeWidth={2.5} className="shrink-0" />}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </motion.div>
+                    </div>
+                  )}
+                </AnimatePresence>
+              </div>
+            </div>
             {isNoiCongPage ? (
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[10.5px] font-black uppercase tracking-wider mr-1" style={{ color: 'var(--text-3)' }}>
@@ -1097,221 +1532,43 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
                   );
                 })}
               </div>
-            ) : sectCount > 1 ? (
-              <div ref={dropdownRef} className="relative flex items-center gap-2 shrink-0">
+            ) : sectCount > 1 && uniqueValues ? (
+              <div className="relative flex items-center gap-2 shrink-0">
                 <span className="text-[10.5px] font-black uppercase tracking-wider" style={{ color: 'var(--text-3)' }}>
                   Phái
                 </span>
-                {(() => {
-                  const isOpen = openDropdown === 'sect-modern';
-                  const active = activeFilters.element !== 'Tất Cả';
-                  const activeAcc = active ? sectAccent(activeFilters.element) : null;
-                  const sectList = Array.from(
-                    new Set(items.map(i => i.monPhai).filter(Boolean) as string[])
-                  ).sort((a, b) => a.localeCompare(b, 'vi'));
-                  return (
-                    <div className="relative">
-                      <motion.button
-                        type="button"
-                        whileTap={{ scale: 0.97 }}
-                        onClick={() => setOpenDropdown(isOpen ? null : 'sect-modern')}
-                        aria-haspopup="listbox"
-                        aria-expanded={isOpen}
-                        className="inline-flex items-center justify-between gap-2.5 min-w-[180px] px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition-all"
-                        style={
-                          active && activeAcc
-                            ? {
-                                backgroundColor: activeAcc.bg,
-                                borderColor: activeAcc.border,
-                                color: activeAcc.color,
-                                boxShadow: `0 4px 12px -4px ${activeAcc.glow}`,
-                              }
-                            : {
-                                backgroundColor: 'var(--bg-sunken)',
-                                borderColor: isOpen ? 'rgba(220,38,38,0.45)' : 'var(--border)',
-                                color: 'var(--text-1)',
-                                boxShadow: isOpen ? '0 0 0 3px rgba(220,38,38,0.1)' : 'none',
-                              }
-                        }
-                      >
-                        <span className="flex items-center gap-2 min-w-0">
-                          {active && activeAcc ? (
-                            activeAcc.icon ? (
-                              <img src={activeAcc.icon} alt="" className="w-4 h-4 object-contain shrink-0" />
-                            ) : (
-                              <span
-                                className="w-2 h-2 rounded-full shrink-0"
-                                style={{ backgroundColor: activeAcc.dotColor, boxShadow: `0 0 6px ${activeAcc.dotColor}` }}
-                              />
-                            )
-                          ) : (
-                            <span
-                              className="w-2 h-2 rounded-full shrink-0"
-                              style={{ backgroundColor: 'var(--text-3)', opacity: 0.45 }}
-                            />
-                          )}
-                          <span className="truncate">
-                            {active ? activeFilters.element : 'Tất cả môn phái'}
-                          </span>
-                        </span>
-                        <motion.span
-                          animate={{ rotate: isOpen ? 180 : 0 }}
-                          transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-                          className="shrink-0 flex opacity-65"
-                        >
-                          <ChevronDown size={14} />
-                        </motion.span>
-                      </motion.button>
-
-                      <AnimatePresence>
-                        {isOpen && (
-                          <motion.div
-                            role="listbox"
-                            initial={{ opacity: 0, y: -6, scale: 0.96 }}
-                            animate={{ opacity: 1, y: 0, scale: 1 }}
-                            exit={{ opacity: 0, y: -6, scale: 0.96 }}
-                            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                            className="absolute left-0 z-50 mt-2 origin-top-left min-w-full w-max max-w-[230px] rounded-2xl border p-1.5 shadow-2xl"
-                            style={{
-                              backgroundColor: 'var(--bg-card)',
-                              borderColor: 'var(--border-strong)',
-                              backdropFilter: 'blur(12px)',
-                            }}
-                          >
-                            <div className="max-h-[320px] overflow-y-auto custom-scrollbar space-y-0.5">
-                              {(() => {
-                                const isAllSel = activeFilters.element === 'Tất Cả';
-                                const grouped = sectList.reduce<Record<string, string[]>>((acc, s) => {
-                                  const letter = s[0].toUpperCase();
-                                  (acc[letter] ??= []).push(s);
-                                  return acc;
-                                }, {});
-                                return (
-                                  <>
-                                    <button
-                                      type="button"
-                                      role="option"
-                                      aria-selected={isAllSel}
-                                      onClick={() => {
-                                        setActiveFilters(p => ({ ...p, element: 'Tất Cả' }));
-                                        setOpenDropdown(null);
-                                      }}
-                                      className="w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors"
-                                      style={{
-                                        backgroundColor: isAllSel ? 'rgba(220,38,38,0.1)' : 'transparent',
-                                        color: isAllSel ? '#dc2626' : 'var(--text-1)',
-                                      }}
-                                      onMouseEnter={e => {
-                                        if (!isAllSel) e.currentTarget.style.backgroundColor = 'var(--bg-hover)';
-                                      }}
-                                      onMouseLeave={e => {
-                                        if (!isAllSel) e.currentTarget.style.backgroundColor = 'transparent';
-                                      }}
-                                    >
-                                      <span className="flex items-center gap-2 min-w-0">
-                                        <span
-                                          className="w-2 h-2 rounded-full shrink-0"
-                                          style={{ backgroundColor: 'var(--text-3)', opacity: 0.45 }}
-                                        />
-                                        <span className="truncate">Tất cả môn phái</span>
-                                      </span>
-                                      {isAllSel && <Check size={13} strokeWidth={2.5} className="shrink-0" />}
-                                    </button>
-
-                                    {Object.entries(grouped).map(([letter, opts]) => (
-                                      <div key={letter} className="pt-1.5">
-                                        <div
-                                          className="px-3 pb-1 text-[10px] font-black uppercase tracking-widest border-b mb-0.5"
-                                          style={{ color: 'var(--text-3)', borderColor: 'var(--border)' }}
-                                        >
-                                          {letter}
-                                        </div>
-                                        <div className="space-y-0.5">
-                                          {opts.map(opt => {
-                                            const isSel = activeFilters.element === opt;
-                                            const acc = sectAccent(opt);
-                                            return (
-                                              <button
-                                                key={opt}
-                                                type="button"
-                                                role="option"
-                                                aria-selected={isSel}
-                                                onClick={() => {
-                                                  setActiveFilters(p => ({ ...p, element: opt }));
-                                                  setOpenDropdown(null);
-                                                }}
-                                                className="w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors"
-                                                style={{
-                                                  backgroundColor: isSel ? acc.bg : 'transparent',
-                                                  color: isSel ? acc.color : 'var(--text-1)',
-                                                }}
-                                                onMouseEnter={e => {
-                                                  if (!isSel) e.currentTarget.style.backgroundColor = acc.hoverBg;
-                                                }}
-                                                onMouseLeave={e => {
-                                                  if (!isSel) e.currentTarget.style.backgroundColor = 'transparent';
-                                                }}
-                                              >
-                                                <span className="flex items-center gap-2 min-w-0">
-                                                  {acc.icon ? (
-                                                    <img src={acc.icon} alt="" className="w-5 h-5 object-contain shrink-0" />
-                                                  ) : (
-                                                    <span className="w-5 h-5 flex items-center justify-center shrink-0">
-                                                      <span
-                                                        className="w-2 h-2 rounded-full"
-                                                        style={{ backgroundColor: acc.dotColor }}
-                                                      />
-                                                    </span>
-                                                  )}
-                                                  <span className="truncate">{opt}</span>
-                                                </span>
-                                                {isSel && (
-                                                  <Check size={13} strokeWidth={2.5} className="shrink-0" />
-                                                )}
-                                              </button>
-                                            );
-                                          })}
-                                        </div>
-                                      </div>
-                                    ))}
-                                  </>
-                                );
-                              })()}
-                            </div>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </div>
-                  );
-                })()}
+                <DropdownFilter
+                  id="sect"
+                  label="Tất Cả"
+                  value={activeFilters.element}
+                  options={uniqueValues.elements}
+                  onSelect={v => setActiveFilters(p => ({ ...p, element: v }))}
+                  renderIcon={opt => {
+                    const acc = sectAccent(opt);
+                    return acc.icon ? (
+                      <img src={acc.icon} alt="" className="w-5 h-5 object-contain shrink-0" />
+                    ) : (
+                      <span className="w-5 h-5 flex items-center justify-center shrink-0">
+                        <span className="w-2 h-2 rounded-full" style={{ backgroundColor: acc.dotColor }} />
+                      </span>
+                    );
+                  }}
+                />
               </div>
             ) : null}
 
             {activeQuickKeywords.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[10.5px] font-black uppercase tracking-wider mr-1" style={{ color: 'var(--text-3)' }}>
+              <div className="relative flex items-center gap-2 shrink-0">
+                <span className="text-[10.5px] font-black uppercase tracking-wider" style={{ color: 'var(--text-3)' }}>
                   Hiệu ứng
                 </span>
-                {activeQuickKeywords.map(kw => {
-                  const isActive = quickKeyword === kw.label;
-                  return (
-                    <motion.button
-                      key={kw.label}
-                      type="button"
-                      whileTap={{ scale: 0.94 }}
-                      onClick={() => setQuickKeyword(prev => (prev === kw.label ? null : kw.label))}
-                      className="px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-all border"
-                      style={{
-                        backgroundColor: isActive ? 'rgba(220,38,38,0.12)' : 'var(--bg-sunken)',
-                        borderColor: isActive ? 'rgba(220,38,38,0.42)' : 'var(--border)',
-                        color: isActive ? '#dc2626' : 'var(--text-2)',
-                        boxShadow: isActive ? '0 3px 10px rgba(220,38,38,0.16)' : 'none',
-                      }}
-                    >
-                      {kw.label}
-                    </motion.button>
-                  );
-                })}
+                <DropdownFilter
+                  id="effect"
+                  label="Tất Cả"
+                  value={activeFilters.effect}
+                  options={quickKeywordOptions}
+                  onSelect={v => setActiveFilters(p => ({ ...p, effect: v }))}
+                />
               </div>
             )}
           </div>
@@ -1366,8 +1623,7 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
                   <motion.button
                     initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }}
                     onClick={() => {
-                      setActiveFilters({ name: 'Tất Cả', element: 'Tất Cả', type: 'Tất Cả', stat: 'Tất Cả' });
-                      setQuickKeyword(null);
+                      setActiveFilters({ name: 'Tất Cả', element: 'Tất Cả', type: 'Tất Cả', stat: 'Tất Cả', effect: 'Tất Cả' });
                     }}
                     className="flex items-center gap-1.5 text-sm font-semibold px-3 py-2.5 rounded-xl cursor-pointer transition-colors"
                     style={{ color: 'var(--text-3)' }}
@@ -1547,105 +1803,201 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
               </tr>
             </thead>
             <tbody>
-              {filteredItems.length > 0 ? filteredItems.map((item) => {
-                const rowKey = getItemKey(item);
-                const acc = getItemAccent(item);
-                const isHovered = hoveredKey === rowKey;
-                const isCompared = compareItems.some(c => getItemKey(c) === rowKey);
-                const compareDisabled = !isCompared && compareItems.length >= 3;
-                return (
-                  <tr
-                    key={rowKey}
-                    onMouseEnter={() => setHoveredKey(rowKey)}
-                    onMouseLeave={() => setHoveredKey(null)}
-                    onClick={e => {
-                      if (!isEnhancedPage) return;
-                      if (e.ctrlKey || e.metaKey) {
-                        e.preventDefault();
-                        window.getSelection()?.removeAllRanges();
-                        toggleCompare(item);
-                      }
-                    }}
-                    title={isEnhancedPage ? (isCompared ? 'Ctrl + Click để bỏ chọn so sánh' : compareDisabled ? `Đã chọn tối đa 3 ${itemSingularLabel}` : 'Ctrl + Click để chọn so sánh') : undefined}
-                    style={{
-                      borderBottom: `1px solid var(--border)`,
-                      backgroundColor: isEnhancedPage
-                        ? isCompared
-                          ? 'rgba(220, 38, 38, 0.08)'
-                          : isHovered
-                            ? acc.hoverBg
-                            : 'transparent'
-                        : 'transparent',
-                      boxShadow: isEnhancedPage
-                        ? isCompared
-                          ? 'inset 4px 0 0 #dc2626'
-                          : isHovered
-                            ? `inset 3px 0 0 ${acc.border}`
-                            : 'none'
-                        : 'none',
-                      cursor: isEnhancedPage ? 'pointer' : undefined,
-                      transition: 'background-color 0.2s ease, box-shadow 0.2s ease',
-                    }}
-                  >
-                    <td className="text-center py-2.5 px-2" style={{ borderRight: '1px solid var(--border)', overflow: 'hidden' }}>
-                      <div
-                        onClick={e => {
-                          if (isEnhancedPage && (e.ctrlKey || e.metaKey)) return;
-                          setSelectedItem(item);
-                        }}
-                        className="w-20 h-20 mx-auto flex items-center justify-center cursor-pointer overflow-hidden"
-                        style={{
-                          transform: isHovered ? 'scale(1.06)' : 'scale(1)',
-                          transition: 'transform 0.3s cubic-bezier(.25,.8,.25,1)',
-                        }}
-                      >
-                        {item.imageUrl ? <img src={item.imageUrl} alt={item.name} className="w-full h-full object-contain" /> : <span className="text-3xl">{item.icon || '📜'}</span>}
-                      </div>
-                    </td>
-                    <td className="px-5 py-4 text-center" style={{ borderRight: '1px solid var(--border)' }}>
-                      <div className="flex flex-col items-center gap-0.5">
-                        <span className="text-[22px] tracking-tight" style={{ color: 'color-mix(in srgb, var(--text-1) 75%, var(--text-2))', fontFamily: 'var(--font-skill)', fontWeight: 100, fontStyle: 'normal' }}>{item.name}</span>
-                        {item.nameZh && <span className="text-base font-chinese" style={{ color: 'color-mix(in srgb, var(--text-1) 75%, var(--text-2))' }}>{item.nameZh}</span>}
-                      </div>
-                    </td>
-                    {isNoiCongPage ? (
-                      <>
-                        <td className="px-4 py-4 text-center" style={{ borderRight: '1px solid var(--border)' }}>
-                          <div className="flex items-center justify-center">
-                            <ElementPill element={item.element} />
-                          </div>
-                        </td>
-                        <td className="px-4 py-4 text-center" style={{ borderRight: '1px solid var(--border)' }}>
-                          <div className="flex items-center justify-center">
-                            <RarityPill type={item.itemType} hovered={isHovered} />
-                          </div>
-                        </td>
-                      </>
-                    ) : isTuyetKy ? (
-                      <>
-                        <td className="px-4 py-4 text-center" style={{ borderRight: '1px solid var(--border)' }}>
-                          <div className="flex items-center justify-center">
-                            <SectPill sect={item.monPhai} />
-                          </div>
-                        </td>
-                        <td className="px-4 py-4 text-center" style={{ borderRight: '1px solid var(--border)' }}>
-                          <div className="flex items-center justify-center">
-                            <ModePill type={item.itemType} />
-                          </div>
-                        </td>
-                      </>
-                    ) : (
-                      <td className="px-4 py-4 text-center" style={{ borderRight: '1px solid var(--border)' }}>
-                        <div className="flex items-center justify-center">
-                          <SectPill sect={item.monPhai} />
+              {groupedDisplayRows.length > 0 ? groupedDisplayRows.flatMap(({ item, variants }) => {
+                const isExpanded = variants.length > 0 && (!!expandedParents[item.name] || searchTerm.trim().length > 0);
+                const renderRow = (rowItem: GameItem, isChild: boolean, rowVariants: GameItem[]) => {
+                  const rowKey = getItemKey(rowItem);
+                  const acc = getItemAccent(rowItem);
+                  const isHovered = hoveredKey === rowKey;
+                  const isCompared = compareItems.some(c => getItemKey(c) === rowKey);
+                  const compareDisabled = !isCompared && compareItems.length >= 3;
+                  return (
+                    <tr
+                      key={rowKey}
+                      onMouseEnter={() => setHoveredKey(rowKey)}
+                      onMouseLeave={() => setHoveredKey(null)}
+                      onClick={(e: React.MouseEvent) => {
+                        if (!isEnhancedPage) return;
+                        if (e.ctrlKey || e.metaKey) {
+                          e.preventDefault();
+                          window.getSelection()?.removeAllRanges();
+                          toggleCompare(rowItem);
+                        }
+                      }}
+                      title={isEnhancedPage ? (isCompared ? 'Ctrl + Click để bỏ chọn so sánh' : compareDisabled ? `Đã chọn tối đa 3 ${itemSingularLabel}` : 'Ctrl + Click để chọn so sánh') : undefined}
+                      style={{
+                        borderBottom: `1px solid var(--border)`,
+                        backgroundColor: isEnhancedPage
+                          ? isCompared
+                            ? 'rgba(220, 38, 38, 0.08)'
+                            : isHovered
+                              ? acc.hoverBg
+                              : isChild
+                                ? 'var(--bg-sunken)'
+                                : 'transparent'
+                          : 'transparent',
+                        boxShadow: isEnhancedPage
+                          ? isCompared
+                            ? 'inset 4px 0 0 #dc2626'
+                            : isHovered
+                              ? `inset 3px 0 0 ${acc.border}`
+                              : isChild
+                                ? `inset 3px 0 0 ${acc.border}`
+                                : 'none'
+                          : 'none',
+                        cursor: isEnhancedPage ? 'pointer' : undefined,
+                        transition: 'background-color 0.2s ease, box-shadow 0.2s ease',
+                      }}
+                    >
+                      <td className="text-center py-2.5 px-2" style={{ borderRight: '1px solid var(--border)', overflow: 'hidden' }}>
+                        <div
+                          onClick={e => {
+                            if (isEnhancedPage && (e.ctrlKey || e.metaKey)) return;
+                            setSelectedItem(rowItem);
+                          }}
+                          className="w-20 h-20 mx-auto flex items-center justify-center cursor-pointer overflow-hidden"
+                          style={{
+                            transform: isHovered ? 'scale(1.06)' : 'scale(1)',
+                            transition: 'transform 0.3s cubic-bezier(.25,.8,.25,1)',
+                          }}
+                        >
+                          {rowItem.imageUrl ? <img src={rowItem.imageUrl} alt={rowItem.name} className="w-full h-full object-contain" /> : <span className="text-3xl">{rowItem.icon || '📜'}</span>}
                         </div>
                       </td>
-                    )}
-                    <td className="px-6 py-4 font-medium leading-relaxed max-w-md" style={{ color: 'var(--text-1)', fontSize: '14px' }}>
-                      {renderDetails(item)}
-                    </td>
-                  </tr>
-                );
+                      <td className="px-5 py-4 text-center" style={{ borderRight: '1px solid var(--border)' }}>
+                        <div className="flex flex-col items-center gap-0.5">
+                          <span className={`${isChild ? 'text-[19px]' : 'text-[22px]'} tracking-tight`} style={{ color: 'color-mix(in srgb, var(--text-1) 75%, var(--text-2))', fontFamily: 'var(--font-skill)', fontWeight: 100, fontStyle: 'normal' }}>{rowItem.name}</span>
+                          {rowItem.nameZh && <span className={`${isChild ? 'text-sm' : 'text-base'} font-chinese`} style={{ color: 'color-mix(in srgb, var(--text-1) 75%, var(--text-2))' }}>{rowItem.nameZh}</span>}
+                          {isChild && (
+                            <span
+                              className="mt-1 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider border"
+                              style={{
+                                backgroundColor: 'var(--bg-card)',
+                                borderColor: 'var(--border)',
+                                color: 'var(--text-3)',
+                              }}
+                            >
+                              Biến thể
+                            </span>
+                          )}
+                          {!isChild && rowVariants.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={e => {
+                                e.stopPropagation();
+                                toggleExpandParent(rowItem.name);
+                              }}
+                              className="mt-1.5 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold border cursor-pointer transition-all"
+                              style={{
+                                backgroundColor: isExpanded ? 'rgba(220,38,38,0.1)' : 'var(--bg-sunken)',
+                                borderColor: isExpanded ? 'rgba(220,38,38,0.38)' : 'var(--border-strong)',
+                                color: isExpanded ? '#dc2626' : 'var(--text-2)',
+                              }}
+                              aria-expanded={isExpanded}
+                            >
+                              <span>{isExpanded ? 'Thu gọn biến thể' : `${rowVariants.length} biến thể`}</span>
+                              <motion.span
+                                animate={{ rotate: isExpanded ? 180 : 0 }}
+                                transition={{ duration: 0.2 }}
+                                className="inline-flex"
+                              >
+                                <ChevronDown size={12} />
+                              </motion.span>
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                      {isNoiCongPage ? (
+                        <>
+                          <td className="px-4 py-4 text-center" style={{ borderRight: '1px solid var(--border)' }}>
+                            <div className="flex items-center justify-center">
+                              <ElementPill element={rowItem.element} />
+                            </div>
+                          </td>
+                          <td className="px-4 py-4 text-center" style={{ borderRight: '1px solid var(--border)' }}>
+                            <div className="flex items-center justify-center">
+                              <RarityPill type={rowItem.itemType} hovered={isHovered} />
+                            </div>
+                          </td>
+                        </>
+                      ) : isTuyetKy ? (
+                        <>
+                          <td className="px-4 py-4 text-center" style={{ borderRight: '1px solid var(--border)' }}>
+                            <div className="flex items-center justify-center">
+                              <SectPill sect={rowItem.monPhai} />
+                            </div>
+                          </td>
+                          <td className="px-4 py-4 text-center" style={{ borderRight: '1px solid var(--border)' }}>
+                            <div className="flex items-center justify-center">
+                              <ModePill type={rowItem.itemType} />
+                            </div>
+                          </td>
+                        </>
+                      ) : (
+                        <td className="px-4 py-4 text-center" style={{ borderRight: '1px solid var(--border)' }}>
+                          <div className="flex items-center justify-center">
+                            <SectPill sect={rowItem.monPhai} />
+                          </div>
+                        </td>
+                      )}
+                      <td className="px-6 py-4 font-medium leading-relaxed max-w-md" style={{ color: 'var(--text-1)', fontSize: '14px' }}>
+                        {renderDetails(rowItem)}
+                      </td>
+                    </tr>
+                  );
+                };
+
+                const totalCols = isNoiCongPage || isTuyetKy ? 5 : 4;
+                return [
+                  renderRow(item, false, variants),
+                  ...(variants.length > 0
+                    ? [
+                        <tr
+                          key={`${item.name}-variants-wrap`}
+                          aria-hidden={!isExpanded}
+                          style={{ borderBottom: 'none' }}
+                        >
+                          <td colSpan={totalCols} className="p-0" style={{ border: 'none' }}>
+                            <div
+                              style={{
+                                display: 'grid',
+                                gridTemplateRows: isExpanded ? '1fr' : '0fr',
+                                transition: 'grid-template-rows 0.36s cubic-bezier(0.22, 1, 0.36, 1)',
+                              }}
+                            >
+                              <div
+                                className="overflow-hidden"
+                                style={{
+                                  opacity: isExpanded ? 1 : 0,
+                                  transform: isExpanded ? 'translateY(0)' : 'translateY(-6px)',
+                                  transition: 'opacity 0.28s ease, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1)',
+                                }}
+                              >
+                                <table className="border-collapse text-left" style={{ width: '100%', tableLayout: 'fixed' }}>
+                                  <colgroup>
+                                    <col style={{ width: `${colWidths.img}px` }} />
+                                    <col style={{ width: `${colWidths.name}px` }} />
+                                    {isNoiCongPage || isTuyetKy ? (
+                                      <>
+                                        <col style={{ width: `${colWidths.el}px` }} />
+                                        <col style={{ width: `${colWidths.type}px` }} />
+                                      </>
+                                    ) : (
+                                      <col style={{ width: `${colWidths.el}px` }} />
+                                    )}
+                                    <col />
+                                  </colgroup>
+                                  <tbody>
+                                    {variants.map(v => renderRow(v, true, []))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </div>
+                          </td>
+                        </tr>,
+                      ]
+                    : []),
+                ];
               }) : (
                 <tr>
                   <td colSpan={isNoiCongPage || isTuyetKy ? 5 : 4} className="px-6 py-16 text-center">
@@ -2023,29 +2375,303 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
               animate={{ scale: 1, y: 0, opacity: 1 }}
               exit={{ scale: 0.96, y: 12, opacity: 0 }}
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="rounded-2xl shadow-2xl max-w-6xl w-full max-h-[88vh] flex flex-col overflow-hidden border"
+              className="rounded-2xl shadow-2xl max-w-6xl w-full max-h-[92vh] flex flex-col border"
               style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border)' }}
               onClick={e => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between gap-3 px-6 py-4 border-b" style={{ borderColor: 'var(--border)' }}>
-                <div className="flex items-center gap-2.5">
+              <div className="relative z-30 flex flex-wrap items-center justify-between gap-2.5 px-5 py-3.5 border-b shrink-0 rounded-t-2xl" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-card)' }}>
+                <div className="flex items-center gap-2 shrink-0">
                   <GitCompareArrows size={18} style={{ color: '#dc2626' }} />
-                  <h3 className="text-base font-black" style={{ color: 'var(--text-1)' }}>
-                    So sánh nhanh {itemSingularLabel} ({compareItems.length}/3)
+                  <h3 className="text-base font-black whitespace-nowrap" style={{ color: 'var(--text-1)' }}>
+                    So sánh {itemSingularLabel} ({compareItems.length}/3)
                   </h3>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setCompareOpen(false)}
-                  className="p-1.5 rounded-lg cursor-pointer transition-colors"
-                  style={{ color: '#dc2626' }}
-                  aria-label="Đóng so sánh"
+
+                {/* Bộ chọn & tìm nhanh gộp trên header */}
+                <div
+                  ref={comparePickerRef}
+                  className="flex flex-wrap items-center gap-2 flex-1 justify-center min-w-[260px]"
                 >
-                  <X size={18} />
-                </button>
+                  {/* Dropmenu chọn tên */}
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setComparePickerOpen(prev => (prev === 'dropdown' ? null : 'dropdown'))}
+                      className="inline-flex items-center justify-between gap-1.5 w-[170px] px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition-all"
+                      style={{
+                        backgroundColor: 'var(--bg-sunken)',
+                        borderColor: comparePickerOpen === 'dropdown' ? 'rgba(220,38,38,0.45)' : 'var(--border)',
+                        color: 'var(--text-1)',
+                      }}
+                      aria-haspopup="listbox"
+                      aria-expanded={comparePickerOpen === 'dropdown'}
+                    >
+                      <span className="truncate">Chọn tên {itemSingularLabel}</span>
+                      <motion.span
+                        animate={{ rotate: comparePickerOpen === 'dropdown' ? 180 : 0 }}
+                        transition={{ duration: 0.18 }}
+                        className="inline-flex shrink-0 opacity-65"
+                      >
+                        <ChevronDown size={14} />
+                      </motion.span>
+                    </button>
+
+                    <AnimatePresence>
+                      {comparePickerOpen === 'dropdown' && (
+                        <div className="absolute left-1/2 -translate-x-1/2 mt-1.5 z-50">
+                          <motion.div
+                            role="listbox"
+                            initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                            transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+                            className="w-max min-w-full max-w-[min(340px,85vw)] rounded-2xl border p-1.5 shadow-2xl"
+                            style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-strong)' }}
+                          >
+                            <div className="max-h-64 overflow-y-auto custom-scrollbar pr-0.5">
+                              {(() => {
+                                const grouped: Record<string, GameItem[]> = {};
+                                [...items]
+                                  .sort((a, b) => a.name.localeCompare(b.name, 'vi'))
+                                  .forEach(opt => {
+                                    const letter = (opt.name.trim()[0] || '#').toUpperCase();
+                                    (grouped[letter] ??= []).push(opt);
+                                  });
+                                return Object.keys(grouped)
+                                  .sort((a, b) => a.localeCompare(b, 'vi'))
+                                  .map((letter, gi) => (
+                                    <div key={letter}>
+                                      {gi > 0 && (
+                                        <div className="my-1 mx-1.5 h-px" style={{ backgroundColor: 'var(--border)' }} />
+                                      )}
+                                      <div
+                                        className="px-2.5 pt-1.5 pb-1 text-[10.5px] font-black uppercase tracking-wider"
+                                        style={{ color: '#2563eb' }}
+                                      >
+                                        {letter}
+                                      </div>
+                                      <div className="space-y-0.5">
+                                        {grouped[letter].map(opt => {
+                                          const optKey = getItemKey(opt);
+                                          const isSel = compareItems.some(c => getItemKey(c) === optKey);
+                                          const isFull = !isSel && compareItems.length >= 3;
+                                          return (
+                                            <button
+                                              key={optKey}
+                                              type="button"
+                                              role="option"
+                                              aria-selected={isSel}
+                                              disabled={isFull}
+                                              onClick={() => {
+                                                toggleCompare(opt);
+                                                if (!isSel && compareItems.length >= 2) {
+                                                  setComparePickerOpen(null);
+                                                }
+                                              }}
+                                              className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-left transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+                                              style={{
+                                                backgroundColor: isSel ? 'rgba(220,38,38,0.1)' : 'transparent',
+                                                color: isSel ? '#dc2626' : 'var(--text-1)',
+                                              }}
+                                              onMouseEnter={e => {
+                                                if (!isSel && !isFull) e.currentTarget.style.backgroundColor = 'var(--bg-hover)';
+                                              }}
+                                              onMouseLeave={e => {
+                                                if (!isSel) e.currentTarget.style.backgroundColor = 'transparent';
+                                              }}
+                                            >
+                                              <div className="w-7 h-7 shrink-0 flex items-center justify-center overflow-hidden">
+                                                {opt.imageUrl ? (
+                                                  <img src={opt.imageUrl} alt={opt.name} className="w-full h-full object-contain" />
+                                                ) : (
+                                                  <span className="text-base">{opt.icon || '📜'}</span>
+                                                )}
+                                              </div>
+                                              <div className="flex-1 min-w-0 pr-1">
+                                                <div className="text-xs font-bold whitespace-nowrap">{opt.name}</div>
+                                                {(opt.monPhai || opt.element) && (
+                                                  <div className="text-[10.5px] whitespace-nowrap" style={{ color: isSel ? '#dc2626' : 'var(--text-3)' }}>
+                                                    {opt.monPhai || opt.element}
+                                                  </div>
+                                                )}
+                                              </div>
+                                              {isSel && <Check size={14} strokeWidth={2.5} className="shrink-0" />}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                    </div>
+                                  ));
+                              })()}
+                            </div>
+                          </motion.div>
+                        </div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
+                  {/* Ô search tìm nhanh */}
+                  <div className="relative flex-1 min-w-[160px] max-w-[230px]">
+                    <Search
+                      size={13}
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                      style={{ color: 'var(--text-3)' }}
+                    />
+                    <input
+                      type="text"
+                      value={compareSearch}
+                      onFocus={() => setComparePickerOpen('search')}
+                      onChange={e => {
+                        setCompareSearch(e.target.value);
+                        setComparePickerOpen('search');
+                      }}
+                      placeholder={`Tìm ${itemSingularLabel} để thêm...`}
+                      className="w-full pl-8 pr-7 py-1.5 rounded-xl text-xs font-medium outline-none border transition-all"
+                      style={{
+                        backgroundColor: 'var(--bg-sunken)',
+                        borderColor: comparePickerOpen === 'search' ? 'rgba(220,38,38,0.45)' : 'var(--border)',
+                        color: 'var(--text-1)',
+                      }}
+                    />
+                    {compareSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setCompareSearch('')}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded cursor-pointer"
+                        style={{ color: 'var(--text-3)' }}
+                        aria-label="Xóa tìm kiếm"
+                      >
+                        <X size={12} />
+                      </button>
+                    )}
+
+                    <AnimatePresence>
+                      {comparePickerOpen === 'search' && (
+                        <div className="absolute left-1/2 -translate-x-1/2 mt-1.5 z-50">
+                          <motion.div
+                            initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                            transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
+                            className="w-max min-w-[230px] max-w-[min(340px,85vw)] rounded-2xl border p-1.5 shadow-2xl"
+                            style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-strong)' }}
+                          >
+                            <div className="max-h-64 overflow-y-auto custom-scrollbar space-y-0.5 pr-0.5">
+                              {compareCandidateItems.length > 0 ? (
+                                compareCandidateItems.map(opt => {
+                                  const optKey = getItemKey(opt);
+                                  const isSel = compareItems.some(c => getItemKey(c) === optKey);
+                                  const isFull = !isSel && compareItems.length >= 3;
+                                  return (
+                                    <button
+                                      key={optKey}
+                                      type="button"
+                                      disabled={isFull}
+                                      onClick={() => {
+                                        toggleCompare(opt);
+                                        setCompareSearch('');
+                                        setComparePickerOpen(null);
+                                      }}
+                                      className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-left transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap"
+                                      style={{
+                                        backgroundColor: isSel ? 'rgba(220,38,38,0.1)' : 'transparent',
+                                        color: isSel ? '#dc2626' : 'var(--text-1)',
+                                      }}
+                                      onMouseEnter={e => {
+                                        if (!isSel && !isFull) e.currentTarget.style.backgroundColor = 'var(--bg-hover)';
+                                      }}
+                                      onMouseLeave={e => {
+                                        if (!isSel) e.currentTarget.style.backgroundColor = 'transparent';
+                                      }}
+                                    >
+                                      <div className="w-7 h-7 shrink-0 flex items-center justify-center overflow-hidden">
+                                        {opt.imageUrl ? (
+                                          <img src={opt.imageUrl} alt={opt.name} className="w-full h-full object-contain" />
+                                        ) : (
+                                          <span className="text-base">{opt.icon || '📜'}</span>
+                                        )}
+                                      </div>
+                                      <div className="flex-1 min-w-0 pr-1">
+                                        <div className="text-xs font-bold whitespace-nowrap">{opt.name}</div>
+                                        {opt.nameZh && (
+                                          <div className="text-[10.5px] font-chinese whitespace-nowrap" style={{ color: isSel ? '#dc2626' : 'var(--text-3)' }}>
+                                            {opt.nameZh}
+                                          </div>
+                                        )}
+                                      </div>
+                                      {isSel && <Check size={14} strokeWidth={2.5} className="shrink-0" />}
+                                    </button>
+                                  );
+                                })
+                              ) : (
+                                <div className="py-4 px-3 text-center text-xs whitespace-nowrap" style={{ color: 'var(--text-3)' }}>
+                                  Không tìm thấy {itemSingularLabel} phù hợp
+                                </div>
+                              )}
+                            </div>
+                          </motion.div>
+                        </div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0 ml-auto">
+                  {compareItems.some(it => it.detail || it.upgrade) && (
+                    <div
+                      className="inline-flex items-center p-0.5 rounded-xl border shrink-0"
+                      style={{ backgroundColor: 'var(--bg-sunken)', borderColor: 'var(--border)' }}
+                      role="tablist"
+                      aria-label="Chuyển đổi nội dung so sánh"
+                    >
+                      {([
+                        { key: 'content', label: 'Nội dung', show: true },
+                        { key: 'detail', label: 'Chi tiết', show: compareItems.some(it => !!it.detail) },
+                        { key: 'upgrade', label: 'Nâng cấp', show: compareItems.some(it => !!it.upgrade) },
+                      ] as const)
+                        .filter(t => t.show)
+                        .map(tab => {
+                          const active = compareTab === tab.key;
+                          return (
+                            <button
+                              key={tab.key}
+                              type="button"
+                              role="tab"
+                              aria-selected={active}
+                              onClick={() => setCompareTab(tab.key)}
+                              className="relative px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors whitespace-nowrap"
+                              style={{ color: active ? '#dc2626' : 'var(--text-3)' }}
+                            >
+                              {active && (
+                                <motion.span
+                                  layoutId="datagrid-compare-tab"
+                                  transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                                  className="absolute inset-0 rounded-lg border"
+                                  style={{
+                                    backgroundColor: 'rgba(220,38,38,0.1)',
+                                    borderColor: 'rgba(220,38,38,0.35)',
+                                  }}
+                                />
+                              )}
+                              <span className="relative z-10">{tab.label}</span>
+                            </button>
+                          );
+                        })}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setCompareOpen(false)}
+                    className="p-1.5 rounded-lg cursor-pointer transition-colors"
+                    style={{ color: '#dc2626' }}
+                    aria-label="Đóng so sánh"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
               </div>
 
-              <div className="p-5 overflow-y-auto custom-scrollbar">
+              <SmoothHeightBox className="p-5">
                 <div
                   className={`grid grid-cols-1 gap-4 ${
                     compareItems.length === 1
@@ -2127,16 +2753,44 @@ export default function DataGrid({ title, items, isNoiCong = false, isTuyetKy = 
                           </div>
                         )}
 
-                        <div className="text-[13.5px] leading-relaxed font-medium" style={{ color: 'var(--text-1)' }}>
-                          {renderDetails(item, true)}
+                        <div className="overflow-hidden">
+                          <AnimatePresence mode="wait" initial={false}>
+                            <motion.div
+                              key={compareTab}
+                              initial={{ opacity: 0, y: 6 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              exit={{ opacity: 0, y: -6 }}
+                              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                              className="text-[13.5px] leading-relaxed font-medium"
+                              style={{ color: 'var(--text-1)' }}
+                            >
+                              {compareTab === 'content' ? (
+                                renderDetails(item, true)
+                              ) : compareTab === 'detail' ? (
+                                item.detail ? (
+                                  highlightText(item.detail, item, true)
+                                ) : (
+                                  <span className="text-xs italic" style={{ color: 'var(--text-3)' }}>
+                                    Không có chỉ số chi tiết.
+                                  </span>
+                                )
+                              ) : item.upgrade ? (
+                                highlightText(item.upgrade, item, false)
+                              ) : (
+                                <span className="text-xs italic" style={{ color: 'var(--text-3)' }}>
+                                  Không có thông tin nâng cấp.
+                                </span>
+                              )}
+                            </motion.div>
+                          </AnimatePresence>
                         </div>
                       </div>
                     );
                   })}
                 </div>
-              </div>
+              </SmoothHeightBox>
 
-              <div className="px-6 py-4 border-t flex items-center justify-end gap-2.5" style={{ borderColor: 'var(--border)' }}>
+              <div className="px-6 py-4 border-t flex items-center justify-end gap-2.5 shrink-0 rounded-b-2xl" style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-card)' }}>
                 <button
                   type="button"
                   onClick={() => {

@@ -36,8 +36,32 @@ const SLOTS = [
 const SLOT_LIST = SLOTS.slice(1);
 const LOAI_LIST = ['PVE', 'PVP', 'Hỗ Trợ', 'Phòng Ngự'];
 
+function parseLoais(loai?: string | null): string[] {
+  if (!loai) return [];
+  const parts = loai
+    .split(/[,/·|+]+/)
+    .map(s => s.trim())
+    .filter(Boolean);
+  return Array.from(new Set(parts)).sort((a, b) => {
+    const ia = LOAI_LIST.indexOf(a);
+    const ib = LOAI_LIST.indexOf(b);
+    if (ia === -1 && ib === -1) return a.localeCompare(b, 'vi');
+    if (ia === -1) return 1;
+    if (ib === -1) return -1;
+    return ia - ib;
+  });
+}
+
+function toggleLoaiValue(current: string, target: string): string {
+  const list = parseLoais(current);
+  const next = list.includes(target)
+    ? list.filter(x => x !== target)
+    : [...list, target];
+  return parseLoais(next.join(', ')).join(', ');
+}
+
 const loaiAccent = (loai?: string | null) => {
-  const t = (loai ?? '').trim();
+  const t = parseLoais(loai)[0] ?? (loai ?? '').trim();
   if (t === 'PVP') {
     return {
       color: '#dc2626',
@@ -79,23 +103,31 @@ const loaiAccent = (loai?: string | null) => {
 };
 
 function LoaiPill({ loai }: { loai?: string | null }) {
-  if (!loai) return <span style={{ color: 'var(--text-3)' }}>—</span>;
-  const acc = loaiAccent(loai);
+  const list = parseLoais(loai);
+  if (list.length === 0) return <span style={{ color: 'var(--text-3)' }}>—</span>;
   return (
-    <span
-      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap"
-      style={{
-        backgroundColor: acc.bg,
-        color: acc.color,
-        border: `1px solid ${acc.border}`,
-      }}
-    >
-      <span
-        className="w-1.5 h-1.5 rounded-full shrink-0"
-        style={{ backgroundColor: acc.color }}
-      />
-      {loai}
-    </span>
+    <div className="inline-flex flex-wrap items-center justify-center gap-1">
+      {list.map(item => {
+        const acc = loaiAccent(item);
+        return (
+          <span
+            key={item}
+            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold whitespace-nowrap"
+            style={{
+              backgroundColor: acc.bg,
+              color: acc.color,
+              border: `1px solid ${acc.border}`,
+            }}
+          >
+            <span
+              className="w-1.5 h-1.5 rounded-full shrink-0"
+              style={{ backgroundColor: acc.color }}
+            />
+            {item}
+          </span>
+        );
+      })}
+    </div>
   );
 }
 
@@ -733,27 +765,34 @@ function ItemModal({
                 </div>
               </div>
 
-              {/* Chọn nhanh Loại */}
+              {/* Chọn nhanh Loại (chọn được nhiều) */}
               <div>
-                <label className="text-xs font-black uppercase tracking-wider mb-2 block" style={{ color: 'var(--text-3)' }}>
-                  Loại
-                </label>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="text-xs font-black uppercase tracking-wider" style={{ color: 'var(--text-3)' }}>
+                    Loại
+                  </label>
+                  <span className="text-[11px]" style={{ color: 'var(--text-3)' }}>
+                    Có thể chọn nhiều
+                  </span>
+                </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {LOAI_LIST.map(l => {
-                    const active = form.loai === l;
+                    const active = parseLoais(form.loai).includes(l);
                     const acc = loaiAccent(l);
                     return (
                       <button
                         key={l}
                         type="button"
-                        onClick={() => setForm(p => ({ ...p, loai: l }))}
-                        className="px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer transition-all"
+                        aria-pressed={active}
+                        onClick={() => setForm(p => ({ ...p, loai: toggleLoaiValue(p.loai, l) }))}
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer transition-all"
                         style={{
                           backgroundColor: active ? acc.bg : 'var(--bg-sunken)',
                           borderColor: active ? acc.border : 'var(--border)',
                           color: active ? acc.color : 'var(--text-2)',
                         }}
                       >
+                        {active && <Check size={13} strokeWidth={2.5} className="shrink-0" />}
                         {l}
                       </button>
                     );
@@ -906,9 +945,12 @@ export default function AdminTrangBi() {
   );
 
   const statsSummary = useMemo(() => {
-    const pvp = items.filter(i => i.loai === 'PVP').length;
-    const pve = items.filter(i => i.loai === 'PVE').length;
-    const other = items.length - pvp - pve;
+    const pvp = items.filter(i => parseLoais(i.loai).includes('PVP')).length;
+    const pve = items.filter(i => parseLoais(i.loai).includes('PVE')).length;
+    const other = items.filter(i => {
+      const ls = parseLoais(i.loai);
+      return !ls.includes('PVP') && !ls.includes('PVE');
+    }).length;
     return { total: items.length, pvp, pve, other, seasons: seasons.length };
   }, [items, seasons]);
 
@@ -917,7 +959,8 @@ export default function AdminTrangBi() {
     return items
       .filter(item => {
         const matchSlot = activeSlot === 'Tất cả' || item.slot === activeSlot;
-        const matchLoai = filterLoai === 'Tất Cả' || item.loai === filterLoai;
+        const matchLoai =
+          filterLoai === 'Tất Cả' || parseLoais(item.loai).includes(filterLoai);
         const matchCap = filterCap === 'Tất Cả' || (item as any).cap === filterCap;
         const matchSeason =
           filterSeason === 'Tất Cả' || (item as any).mua_giai === filterSeason;
@@ -1270,7 +1313,7 @@ export default function AdminTrangBi() {
                       Mùa giải
                     </th>
                     <th className="hidden xl:table-cell px-4 py-3.5 text-xs font-black uppercase tracking-wider text-left min-w-[260px]" style={{ color: 'var(--text-2)' }}>
-                      Chỉ số tóm tắt
+                      Chỉ số
                     </th>
                     <th className="px-4 py-3.5 text-xs font-black uppercase tracking-wider text-center w-[120px]" style={{ color: 'var(--text-2)' }}>
                       Thao tác
@@ -1280,11 +1323,10 @@ export default function AdminTrangBi() {
                 <tbody>
                   {filteredItems.map(item => {
                     const acc = loaiAccent(item.loai);
-                    const previewStats = (item.chi_tiet ?? '')
+                    const allStats = (item.chi_tiet ?? '')
                       .split('\n')
                       .map(l => l.replace(/^•\s*/, '').trim())
-                      .filter(Boolean)
-                      .slice(0, 3);
+                      .filter(Boolean);
 
                     return (
                       <tr
@@ -1398,9 +1440,9 @@ export default function AdminTrangBi() {
                         </td>
 
                         <td className="hidden xl:table-cell px-4 py-3">
-                          {previewStats.length > 0 ? (
+                          {allStats.length > 0 ? (
                             <div className="flex flex-wrap gap-1.5">
-                              {previewStats.map((st, idx) => (
+                              {allStats.map((st, idx) => (
                                 <span
                                   key={idx}
                                   className="px-2 py-0.5 rounded-md text-[11.5px] font-medium border whitespace-nowrap"
